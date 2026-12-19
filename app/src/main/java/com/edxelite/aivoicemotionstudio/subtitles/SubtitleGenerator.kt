@@ -67,7 +67,7 @@ object SubtitleGenerator {
         var current = mutableListOf<MatchResult>()
         for (word in words) {
             current.add(word)
-            val endsSentence = word.value.lastOrNull() in listOf('.', '!', '?', '।')
+            val endsSentence = word.value.lastOrNull()?.let { it in listOf('.', '!', '?', '।') } == true
             if (current.size >= MAX_WORDS_PER_CUE || endsSentence) {
                 chunks.add(current)
                 current = mutableListOf()
