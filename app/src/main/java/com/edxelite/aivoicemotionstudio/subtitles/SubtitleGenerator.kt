@@ -1,5 +1,11 @@
 package com.edxelite.aivoicemotionstudio.subtitles
 
+data class SpeechRange(
+    val start: Int,
+    val end: Int,
+    val frame: Int
+)
+
 object SubtitleGenerator {
     private const val MAX_WORDS_PER_CUE = 10
 
@@ -33,6 +39,66 @@ object SubtitleGenerator {
             }
             previousEnd = end
             SubtitleCue(start, end, chunk)
+        }
+    }
+
+    /**
+     * Uses Android TTS word/range callbacks when the installed engine supplies them.
+     * Character offsets are mapped to spoken audio frames; the audio sample rate
+     * converts those frames to milliseconds. Falls back at the call site if the
+     * engine does not provide usable range data.
+     */
+    fun generateFromRanges(
+        text: String,
+        durationMs: Long,
+        sampleRateInHz: Int,
+        ranges: List<SpeechRange>
+    ): List<SubtitleCue> {
+        require(durationMs > 0) { "Audio duration must be greater than zero." }
+        require(sampleRateInHz > 0) { "Audio sample rate must be greater than zero." }
+        val source = text.trim()
+        require(source.isNotBlank()) { "Subtitle text is empty." }
+        require(ranges.isNotEmpty()) { "Speech timing data is empty." }
+
+        val words = Regex("\\S+").findAll(source).toList()
+        require(words.isNotEmpty()) { "Subtitle text is empty." }
+
+        val chunks = mutableListOf<List<MatchResult>>()
+        var current = mutableListOf<MatchResult>()
+        for (word in words) {
+            current.add(word)
+            val endsSentence = word.value.lastOrNull() in listOf('.', '!', '?', '।')
+            if (current.size >= MAX_WORDS_PER_CUE || endsSentence) {
+                chunks.add(current)
+                current = mutableListOf()
+            }
+        }
+        if (current.isNotEmpty()) chunks.add(current)
+
+        val orderedRanges = ranges.filter { it.start >= 0 && it.end > it.start && it.frame >= 0 }
+            .sortedBy { it.frame }
+        require(orderedRanges.isNotEmpty()) { "No usable speech timing ranges." }
+
+        val startTimes = chunks.map { chunk ->
+            val firstChar = chunk.first().range.first
+            val matchingRange = orderedRanges
+                .filter { it.start <= firstChar && it.end > firstChar }
+                .minByOrNull { it.end - it.start }
+                ?: orderedRanges.firstOrNull { it.start >= firstChar }
+            requireNotNull(matchingRange) { "Speech timing is incomplete." }
+            (matchingRange.frame.toLong() * 1000L / sampleRateInHz)
+                .coerceIn(0L, durationMs)
+        }
+
+        require(startTimes.first() < durationMs) { "Speech timing exceeds audio duration." }
+        require(startTimes.zipWithNext().all { (a, b) -> b > a }) {
+            "Speech timing ranges are not strictly increasing."
+        }
+
+        return chunks.mapIndexed { index, chunk ->
+            val start = startTimes[index]
+            val end = if (index == chunks.lastIndex) durationMs else startTimes[index + 1]
+            SubtitleCue(start, end, chunk.joinToString(" ") { it.value })
         }
     }
 }
