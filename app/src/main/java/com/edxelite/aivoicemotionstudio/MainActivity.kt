@@ -105,6 +105,8 @@ private fun StudioHome() {
     var generatedAudioName by remember { mutableStateOf<String?>(null) }
     var subtitleCues by remember { mutableStateOf(emptyList<SubtitleCue>()) }
     var subtitleFormat by rememberSaveable { mutableStateOf(SubtitleFormat.SRT) }
+    val speechRanges = remember { mutableListOf<SpeechRange>() }
+    val speechSampleRate = remember { java.util.concurrent.atomic.AtomicInteger(0) }
     var pendingAudioUri by remember { mutableStateOf<Uri?>(null) }
     var pendingAudioFile by remember { mutableStateOf<File?>(null) }
     var pendingAudioName by remember { mutableStateOf<String?>(null) }
@@ -126,6 +128,26 @@ private fun StudioHome() {
 
     DisposableEffect(tts) {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onBeginSynthesis(
+                utteranceId: String?,
+                sampleRateInHz: Int,
+                audioFormat: Int,
+                channelCount: Int
+            ) {
+                speechSampleRate.set(sampleRateInHz)
+            }
+
+            override fun onRangeStart(
+                utteranceId: String?,
+                start: Int,
+                end: Int,
+                frame: Int
+            ) {
+                synchronized(speechRanges) {
+                    speechRanges.add(SpeechRange(start, end, frame))
+                }
+            }
+
             override fun onStart(utteranceId: String?) {
                 mainHandler.post {
                     speaking = true
@@ -150,8 +172,19 @@ private fun StudioHome() {
                         val audioDuration = readAudioDurationMs(context, generatedAudioUri, generatedAudioFile)
                             .takeIf { it > 0L }
                             ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(text), speed) * 1000L).coerceAtLeast(1000L)
-                        subtitleCues = runCatching { SubtitleGenerator.generate(text, audioDuration) }
-                            .getOrDefault(emptyList())
+                        val capturedRanges = synchronized(speechRanges) { speechRanges.toList() }
+                        val sampleRate = speechSampleRate.get()
+                        subtitleCues = runCatching {
+                            if (capturedRanges.isNotEmpty() && sampleRate > 0) {
+                                SubtitleGenerator.generateFromRanges(
+                                    text.trim(), audioDuration, sampleRate, capturedRanges
+                                )
+                            } else {
+                                SubtitleGenerator.generate(text, audioDuration)
+                            }
+                        }.getOrElse {
+                            SubtitleGenerator.generate(text, audioDuration)
+                        }
                         pendingAudioUri = null
                         pendingAudioFile = null
                         pendingAudioName = null
@@ -415,6 +448,8 @@ private fun StudioHome() {
                         generatedAudioFile = null
                         generatedAudioName = null
                         subtitleCues = emptyList()
+                        synchronized(speechRanges) { speechRanges.clear() }
+                        speechSampleRate.set(0)
                         var outputUri: Uri? = null
                         var outputFile: File? = null
                         var outputDescriptor: ParcelFileDescriptor? = null
