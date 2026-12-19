@@ -33,6 +33,9 @@ object SubtitleFormatter {
         val seconds = (safe / 1_000) % 60
         val millis = safe % 1_000
         val separator = if (format == SubtitleFormat.SRT) ',' else '.'
-        return "%02d:%02d:%02d%c%03d".format(hours, minutes, seconds, separator, millis)
+        return "${hours.toString().padStart(2, '0')}:" +
+            "${minutes.toString().padStart(2, '0')}:" +
+            "${seconds.toString().padStart(2, '0')}$separator" +
+            millis.toString().padStart(3, '0')
     }
 }
