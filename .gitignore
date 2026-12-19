@@ -1,18 +1,12 @@
-# Dart / Flutter
-.dart_tool/
-.packages
-.pub-cache/
-build/
-.flutter-plugins
-.flutter-plugins-dependencies
-.metadata
+# Gradle
+.gradle/
+**/build/
 
-# Android
-android/local.properties
-android/.gradle/
-android/app/debug
-android/app/profile
-android/app/release
+# Android local configuration and signing material
+local.properties
+*.jks
+*.keystore
+key.properties
 
 # IDE
 .idea/
