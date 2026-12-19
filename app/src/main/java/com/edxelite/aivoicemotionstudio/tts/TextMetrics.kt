@@ -13,7 +13,7 @@ object TextMetrics {
 
     fun estimateSeconds(words: Int, speed: Float): Int {
         if (words <= 0 || speed <= 0f) return 0
-        return (words / WORDS_PER_MINUTE / speed * 60.0).roundToInt()
+        return (words / WORDS_PER_MINUTE / speed.toDouble() * 60.0).roundToInt()
     }
 
     fun estimateLabel(words: Int, speed: Float): String {
