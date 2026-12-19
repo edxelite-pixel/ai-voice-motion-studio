@@ -1,66 +1,65 @@
-name: Build Android APK
+name: Android build
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - '.github/workflows/android-apk.yml'
-      - 'lib/**'
-      - 'test/**'
-      - 'pubspec.yaml'
-      - 'pubspec.lock'
-      - 'analysis_options.yaml'
+      - 'app/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'docs/LICENSE_AUDIT.md'
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-apk-build
+  group: android-build
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Test and build release APK
+    name: Lint and build debug APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 40
 
     steps:
       - name: Check out source
         uses: actions/checkout@v5
 
-      - name: Set up Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          flutter-version: '3.50.3'
-          cache: true
+          gradle-version: '9.9.3'
 
-      - name: Generate Android project files if missing
-        run: flutter create --platforms=android --project-name=ai_voice_motion_studio .
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Install Android 37 SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
 
-      - name: Analyze Dart code
-        run: flutter analyze --no-fatal-infos
+      - name: Run Android lint and assemble debug APK
+        run: gradle --no-daemon --stacktrace :app:lintDebug :app:assembleDebug
 
-      - name: Run tests
-        run: flutter test
+      - name: Capture resolved runtime dependency graph
+        if: success()
+        run: gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > dependency-report.txt
 
-      - name: Build release APK
-        run: flutter build apk --release
-
-      - name: Upload APK
+      - name: Upload debug APK and dependency report
         uses: actions/upload-artifact@v4
         with:
-          name: ai-voice-motion-studio-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: ai-voice-motion-studio-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            dependency-report.txt
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
