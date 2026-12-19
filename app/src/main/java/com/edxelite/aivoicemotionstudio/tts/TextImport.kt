@@ -21,8 +21,28 @@ object TextImport {
         val mime = context.contentResolver.getType(uri).orEmpty()
         val name = uri.lastPathSegment.orEmpty().lowercase()
         val isDocx = mime.contains("wordprocessingml") || name.endsWith(".docx")
-        val result = if (isDocx) readDocx(bytes) else bytes.toString(Charsets.UTF_8)
-        return result.removePrefix("\uFEFF").trim()
+        val result = if (isDocx) readDocx(bytes) else decodeText(bytes)
+        return result.trim()
+    }
+
+    private fun decodeText(bytes: ByteArray): String = when {
+        bytes.size >= 3 &&
+            bytes[0] == 0xEF.toByte() &&
+            bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte() ->
+            bytes.copyOfRange(3, bytes.size).toString(Charsets.UTF_8)
+
+        bytes.size >= 2 &&
+            bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xFE.toByte() ->
+            bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16LE)
+
+        bytes.size >= 2 &&
+            bytes[0] == 0xFE.toByte() &&
+            bytes[1] == 0xFF.toByte() ->
+            bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16BE)
+
+        else -> bytes.toString(Charsets.UTF_8)
     }
 
     private fun readDocx(bytes: ByteArray): String {
