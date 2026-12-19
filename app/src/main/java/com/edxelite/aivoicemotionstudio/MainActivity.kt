@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -118,16 +118,16 @@ private fun StudioHome() {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Language", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        FilterChip(
+                            selected = language == "Hindi",
                             onClick = { language = "Hindi" },
-                            enabled = language != "Hindi",
-                            modifier = Modifier.weight(1f)
-                        ) { Text("हिन्दी") }
-                        Button(
+                            label = { Text("हिन्दी") }
+                        )
+                        FilterChip(
+                            selected = language == "English",
                             onClick = { language = "English" },
-                            enabled = language != "English",
-                            modifier = Modifier.weight(1f)
-                        ) { Text("English") }
+                            label = { Text("English") }
+                        )
                     }
                     Text("Voice", style = MaterialTheme.typography.titleSmall)
                     Text(
