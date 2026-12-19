@@ -405,10 +405,19 @@ private fun StudioHome() {
                             generating = true
                             ttsStatus = "Audio file ban rahi hai..."
                             val utteranceId = "file-" + System.currentTimeMillis().toString()
-                            val result = if (outputDescriptor != null) {
-                                tts.synthesizeToFile(text.trim(), Bundle(), outputDescriptor!!, utteranceId)
-                            } else {
-                                tts.synthesizeToFile(text.trim(), Bundle(), outputFile!!, utteranceId)
+                            val result = when {
+                                outputDescriptor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                                    tts.synthesizeToFile(text.trim(), Bundle(), outputDescriptor!!, utteranceId)
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                                    tts.synthesizeToFile(text.trim(), Bundle(), outputFile!!, utteranceId)
+                                else ->
+                                    @Suppress("DEPRECATION")
+                                    tts.synthesizeToFile(
+                                        text.trim(),
+                                        java.util.HashMap<String, String>(),
+                                        outputFile!!.absolutePath,
+                                        utteranceId
+                                    )
                             }
                             if (result != TextToSpeech.SUCCESS) {
                                 generating = false
