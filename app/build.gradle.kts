@@ -5,12 +5,16 @@ plugins {
 
 android {
     namespace = "com.edxelite.aivoicemotionstudio"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.edxelite.aivoicemotionstudio"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
     }
