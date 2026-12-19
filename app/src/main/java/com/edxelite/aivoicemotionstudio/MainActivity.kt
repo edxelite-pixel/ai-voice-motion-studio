@@ -350,25 +350,68 @@ private fun StudioHome() {
             ) {
                 Button(
                     onClick = {
-                        val utteranceId = "studio-" + System.currentTimeMillis().toString()
-                        val result = tts.speak(
-                            text.trim(),
-                            TextToSpeech.QUEUE_FLUSH,
-                            Bundle(),
-                            utteranceId
-                        )
-                        if (result == TextToSpeech.SUCCESS) {
-                            speaking = true
-                            ttsStatus = "Awaaz start ho rahi hai..."
-                        } else {
-                            speaking = false
-                            ttsStatus = "Phone TTS request accept nahi kar paya."
+                        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                        val fileName = "AI_Voice_Studio_$stamp.wav"
+                        tts.stop()
+                        generatedAudioUri = null
+                        generatedAudioFile = null
+                        generatedAudioName = null
+                        var outputUri: Uri? = null
+                        var outputFile: File? = null
+                        var outputDescriptor: ParcelFileDescriptor? = null
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                val values = ContentValues().apply {
+                                    put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                                    put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                                    put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/AI Voice Motion Studio")
+                                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                                }
+                                outputUri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                                    ?: throw IllegalStateException("Phone storage mein audio file create nahi ho payi.")
+                                outputDescriptor = context.contentResolver.openFileDescriptor(outputUri, "w")
+                                    ?: throw IllegalStateException("Audio file write ke liye open nahi hui.")
+                            } else {
+                                val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "AI Voice Motion Studio")
+                                if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("Audio folder create nahi ho paya.")
+                                outputFile = File(folder, fileName)
+                            }
+                            pendingAudioUri = outputUri
+                            pendingAudioFile = outputFile
+                            pendingAudioDescriptor = outputDescriptor
+                            generating = true
+                            ttsStatus = "Audio file ban rahi hai..."
+                            val utteranceId = "file-" + System.currentTimeMillis().toString()
+                            val result = if (outputDescriptor != null) {
+                                tts.synthesizeToFile(text.trim(), Bundle(), outputDescriptor!!, utteranceId)
+                            } else {
+                                tts.synthesizeToFile(text.trim(), Bundle(), outputFile!!, utteranceId)
+                            }
+                            if (result != TextToSpeech.SUCCESS) {
+                                generating = false
+                                runCatching { outputDescriptor?.close() }
+                                outputUri?.let { context.contentResolver.delete(it, null, null) }
+                                outputFile?.delete()
+                                pendingAudioUri = null
+                                pendingAudioFile = null
+                                pendingAudioDescriptor = null
+                                ttsStatus = "TTS provider audio file generate nahi kar paya."
+                            }
+                        } catch (error: Exception) {
+                            generating = false
+                            runCatching { outputDescriptor?.close() }
+                            outputUri?.let { context.contentResolver.delete(it, null, null) }
+                            outputFile?.delete()
+                            pendingAudioUri = null
+                            pendingAudioFile = null
+                            pendingAudioDescriptor = null
+                            ttsStatus = error.message ?: "Audio file create nahi ho payi."
                         }
                     },
-                    enabled = ttsReady && text.isNotBlank() && !speaking,
+                    enabled = ttsReady && text.isNotBlank() && !speaking && !generating,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Awaaz banao", modifier = Modifier.padding(vertical = 7.dp))
+                    Text(if (generating) "Audio ban rahi hai..." else "Awaaz banao", modifier = Modifier.padding(vertical = 7.dp))
                 }
                 OutlinedButton(
                     onClick = {
@@ -381,8 +424,48 @@ private fun StudioHome() {
                     Text("Stop")
                 }
             }
+            generatedAudioName?.let { name ->
+                Card {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Generated audio", style = MaterialTheme.typography.titleMedium)
+                        Text(name, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "Saved location: Music/AI Voice Motion Studio"
+                            else "Saved location: " + (generatedAudioFile?.absolutePath ?: "App Music folder"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    audioPlayer?.release()
+                                    val player = MediaPlayer()
+                                    val uri = generatedAudioUri
+                                    if (uri != null) player.setDataSource(context, uri)
+                                    else player.setDataSource(generatedAudioFile!!.absolutePath)
+                                    player.setOnCompletionListener { it.release(); audioPlayer = null }
+                                    player.prepare()
+                                    player.start()
+                                    audioPlayer = player
+                                    ttsStatus = "Saved audio play ho rahi hai."
+                                }.onFailure { ttsStatus = it.message ?: "Audio play nahi ho payi." }
+                            }) { Text("Play file") }
+                            if (generatedAudioUri != null) {
+                                OutlinedButton(onClick = {
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "audio/wav"
+                                        putExtra(Intent.EXTRA_STREAM, generatedAudioUri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, "Share audio file"))
+                                }) { Text("Share") }
+                            }
+                        }
+                    }
+                }
+            }
             Text(
-                "Ye pehla device-voice playback mode hai. Voice phone ke TTS provider ki hai; app model ya voice files bundle nahi karti. Offline availability phone aur downloaded voice par depend karti hai.",
+                "Ye pehla device-voice mode hai. Voice phone ke TTS provider ki hai; app model ya voice files bundle nahi karti. Offline availability phone aur downloaded voice par depend karti hai.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
