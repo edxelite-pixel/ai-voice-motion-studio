@@ -44,3 +44,23 @@ Before any public or commercial release:
 5. Re-run the audit whenever a version changes.
 
 This is a technical inventory, not a legal opinion or guarantee against all licensing claims.
+
+
+## Hindi + English TTS candidates checked on 2026-12-19
+
+| Candidate | Useful technical facts | License / provenance finding | Decision |
+|---|---|---|---|
+| [DviTTS-Nano](https://huggingface.co/prakharkhatri/dvitts-nano) | ONNX Android library is published; 110M stage 1 + 21M decoder; Hindi and English; reported Snapdragon 8 Gen 3 CPU RTF 0.58 and 753 MB peak memory | Model card lists CC-BY-4.0 training corpora and CC-BY-4.0 preset-voice sources; it also lists LGPL-2.1 num2words. | **Reject under current policy.** Strong technical fit, but license/data chain is not MIT/Apache-only. |
+| [Mithi v1 Edge](https://huggingface.co/Oomni/mithi-v1-edge) | 39 MB weights, 10 voices, Hindi + English; claims phone/edge use | Model card lists Apache-2.0 for the model and Apache/MIT components, but also acknowledges Kokoro-82M and espeak-ng; install path includes espeakng-loader/phonemizer. Full training-data provenance and a clean native Android runtime chain are not established here. | **Not cleared.** Do not integrate until the full asset/data/runtime chain is verified. |
+| [Mithi Tiny](https://huggingface.co/Oomni/mithi-tiny) | 9.9 MB weights, two voices, Hindi + English, phone/on-device positioning | Same model family and acknowledged Kokoro/espeak-ng components; its published quick start also installs espeakng-loader and phonemizer. | **Not cleared.** Tiny size does not solve provenance/runtime licensing. |
+| [Mithi v2 Flash](https://huggingface.co/Oomni/mithi-v2-flash) | 199 MB BF16 weights, 10 voices, Hindi + English | Model card declares Apache-2.0 but lists Kokoro as a component and requires espeakng-loader/phonemizer in its published setup. | **Not cleared.** Runtime and data provenance need resolution; BF16 is also a less attractive mobile package. |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | 31 languages including Hindi/English; sherpa-onnx documents an Android APK and int8 model package | Model weights are OpenRAIL-M; only sample code is MIT. | **Reject.** Model license is outside policy. |
+| [Maya 2 Native](https://huggingface.co/Infinix-ai/maya2-native) | Hindi + English; 20 voices; 1.7B backbone plus ~555M decoder | Apache-2.0 model/inference code, but the model card says training dataset identities and detailed composition are not disclosed; reported GPU memory requirements are far beyond a typical phone. | **Not suitable / not cleared.** Provenance disclosure and Android resource fit are insufficient. |
+
+### Current conclusion
+
+No candidate in this review passes every project requirement at once: MIT/Apache-only licensing across model, voices, training-data provenance and runtime; practical Android CPU/memory use; and dependable Hindi + English output.
+
+Do not select a model solely because its Hugging Face license field says apache-2.0. A model's declared license does not automatically clear the datasets, preset voices, phonemizer, tokenizer, normalizer or runtime dependencies used with it.
+
+Next action: continue looking for a Hindi/English model with explicit MIT/Apache-only data and voice provenance, or evaluate a deliberately authored/licensed dataset and model path. Until then, keep the synthesis button disabled.
