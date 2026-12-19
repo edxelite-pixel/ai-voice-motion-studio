@@ -4,6 +4,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -34,6 +37,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edxelite.aivoicemotionstudio.tts.TextImport
 import com.edxelite.aivoicemotionstudio.tts.TextMetrics
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +72,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun StudioHome() {
     val context = LocalContext.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var text by rememberSaveable { mutableStateOf("") }
     var language by rememberSaveable { mutableStateOf("Hindi") }
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
@@ -75,6 +82,89 @@ private fun StudioHome() {
     var paragraphPause by rememberSaveable { mutableIntStateOf(600) }
     var importMessage by remember { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
+    var ttsInitialized by remember { mutableStateOf(false) }
+    var ttsReady by remember { mutableStateOf(false) }
+    var speaking by remember { mutableStateOf(false) }
+    var ttsStatus by remember { mutableStateOf("Phone ka text-to-speech engine start ho raha hai...") }
+
+    val tts = remember(context) {
+        TextToSpeech(context.applicationContext) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                ttsInitialized = true
+                ttsStatus = "Speech engine ready. Offline voice check ho raha hai..."
+            } else {
+                ttsReady = false
+                ttsStatus = "Phone ka text-to-speech engine start nahi ho paya."
+            }
+        }
+    }
+
+    DisposableEffect(tts) {
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                mainHandler.post {
+                    speaking = true
+                    ttsStatus = "Awaaz chal rahi hai..."
+                }
+            }
+
+            override fun onDone(utteranceId: String?) {
+                mainHandler.post {
+                    speaking = false
+                    ttsStatus = "Speech complete."
+                }
+            }
+
+            @Deprecated("Deprecated in Android API")
+            override fun onError(utteranceId: String?) {
+                mainHandler.post {
+                    speaking = false
+                    ttsStatus = "Speech generate nahi ho payi. Phone ki voice settings check karo."
+                }
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                mainHandler.post {
+                    speaking = false
+                    ttsStatus = "Speech error (" + errorCode + "). Phone ki voice settings check karo."
+                }
+            }
+        })
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+        }
+    }
+
+    LaunchedEffect(ttsInitialized, language, speed) {
+        if (ttsInitialized) {
+            ttsReady = false
+            tts.stop()
+            val requestedLocale = if (language == "Hindi") {
+                Locale.forLanguageTag("hi-IN")
+            } else {
+                Locale.forLanguageTag("en-US")
+            }
+            val offlineVoice = tts.voices.orEmpty()
+                .filter {
+                    it.locale.language == requestedLocale.language &&
+                        !it.isNetworkConnectionRequired
+                }
+                .minByOrNull {
+                    if (it.locale.country == requestedLocale.country) 0 else 1
+                }
+
+            if (offlineVoice != null) {
+                tts.voice = offlineVoice
+                tts.setSpeechRate(speed)
+                ttsReady = true
+                val voiceName = offlineVoice.name
+                ttsStatus = "Offline " + language + " voice ready: " + voiceName
+            } else {
+                ttsStatus = "Is language ki offline voice phone mein installed nahi hai. Android Settings mein Text-to-speech voice download karo."
+            }
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -82,10 +172,10 @@ private fun StudioHome() {
         if (uri != null && !importing) {
             importing = true
             val appContext = context.applicationContext
-            val mainHandler = Handler(Looper.getMainLooper())
+            val handler = Handler(Looper.getMainLooper())
             Thread({
                 val result = runCatching { TextImport.read(appContext, uri) }
-                mainHandler.post {
+                handler.post {
                     importing = false
                     result.onSuccess {
                         text = it
@@ -118,10 +208,13 @@ private fun StudioHome() {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Text to Speech", style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold)
                 Text(
-                    "Hindi aur English text ko offline awaaz mein badalne ke liye studio.",
+                    "Text to Speech",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Hindi aur English text ko phone ki installed offline voice se suno.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -141,10 +234,12 @@ private fun StudioHome() {
                             label = { Text("English") }
                         )
                     }
-                    Text("Voice", style = MaterialTheme.typography.titleSmall)
+                    Text("Voice status", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Voice options model aur voice-data license audit complete hone ke baad unlock honge.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ttsStatus,
+                        color = if (ttsReady) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -180,8 +275,10 @@ private fun StudioHome() {
                             Text(if (importing) "Importing..." else "Import TXT / DOCX")
                         }
                     }
-                    Text("Characters: $chars    •    Estimated audio: $estimate",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Characters: $chars    •    Estimated audio: $estimate",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     importMessage?.let {
                         Text(it, color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.bodySmall)
@@ -206,18 +303,53 @@ private fun StudioHome() {
                         PauseControl("Sentence pause", sentencePause) { sentencePause = it }
                         PauseControl("Paragraph pause", paragraphPause) { paragraphPause = it }
                     }
+                    Text(
+                        "Custom pause controls abhi device TTS par apply nahi hote; punctuation pauses voice engine handle karta hai.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
-            Button(
-                onClick = { },
-                enabled = false,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Awaaz banao", modifier = Modifier.padding(vertical = 7.dp))
+                Button(
+                    onClick = {
+                        val utteranceId = "studio-" + System.currentTimeMillis().toString()
+                        val result = tts.speak(
+                            text.trim(),
+                            TextToSpeech.QUEUE_FLUSH,
+                            Bundle(),
+                            utteranceId
+                        )
+                        if (result == TextToSpeech.SUCCESS) {
+                            speaking = true
+                            ttsStatus = "Awaaz start ho rahi hai..."
+                        } else {
+                            speaking = false
+                            ttsStatus = "Phone TTS request accept nahi kar paya."
+                        }
+                    },
+                    enabled = ttsReady && text.isNotBlank() && !speaking,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Awaaz banao", modifier = Modifier.padding(vertical = 7.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        tts.stop()
+                        speaking = false
+                        ttsStatus = "Speech rok di gayi."
+                    },
+                    enabled = speaking
+                ) {
+                    Text("Stop")
+                }
             }
             Text(
-                "Offline speech engine abhi connect nahi hai. Model, voice assets aur runtime ki license verification ke baad hi generation enable hogi.",
+                "Ye pehla device-voice playback mode hai. Voice phone ke TTS provider ki hai; app model ya voice files bundle nahi karti. Offline availability phone aur downloaded voice par depend karti hai.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
