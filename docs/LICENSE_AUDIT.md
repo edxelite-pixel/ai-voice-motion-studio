@@ -12,9 +12,9 @@ Build tooling and Android platform SDKs are not copied into the APK as applicati
 
 | Component | Pinned version | License / basis | Status |
 |---|---:|---|---|
-| Kotlin language / standard library | 2.5.0 (AGP built-in KGP) | Apache-2.0 | Upstream project states Apache-2.0; record exact notices at release |
-| Android Gradle Plugin | 9.6.0 | Apache-2.0 | Build tool only; verify exact distribution notice |
-| Gradle | 9.9.3 | Apache-2.0 | Build tool only; verify exact distribution notice |
+| Kotlin language / standard library | 2.5.0 (AGP built-in Kotlin) | Apache-2.0 | Upstream project states Apache-2.0; record exact notices at release |
+| Android Gradle Plugin | 9.4.1 | Apache-2.0 | Build tool only; verify exact distribution notice |
+| Gradle | 9.8.1 | Apache-2.0 | Build tool only; verify exact distribution notice |
 | Jetpack Compose libraries | BOM 2026.12.00 | Apache-2.0 | AndroidX repository is Apache-2.0; resolved artifact list still needs capture |
 | AndroidX Activity Compose | 1.13.1 | Apache-2.0 | AndroidX component; resolved artifact list still needs capture |
 | Android SDK platform 36 (Android 16) | 36 | Android SDK license terms | Development platform; not bundled as app code |
