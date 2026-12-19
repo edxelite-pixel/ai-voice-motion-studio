@@ -2,6 +2,8 @@ package com.edxelite.aivoicemotionstudio
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -70,19 +72,27 @@ private fun StudioHome() {
     var sentencePause by rememberSaveable { mutableIntStateOf(300) }
     var paragraphPause by rememberSaveable { mutableIntStateOf(600) }
     var importMessage by remember { mutableStateOf<String?>(null) }
+    var importing by rememberSaveable { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        if (uri != null) {
-            runCatching { TextImport.read(context, uri) }
-                .onSuccess {
-                    text = it
-                    importMessage = "File se text import ho gaya."
+        if (uri != null && !importing) {
+            importing = true
+            val appContext = context.applicationContext
+            val mainHandler = Handler(Looper.getMainLooper())
+            Thread({
+                val result = runCatching { TextImport.read(appContext, uri) }
+                mainHandler.post {
+                    importing = false
+                    result.onSuccess {
+                        text = it
+                        importMessage = "File se text import ho gaya."
+                    }.onFailure {
+                        importMessage = it.message ?: "File read nahi ho payi."
+                    }
                 }
-                .onFailure {
-                    importMessage = it.message ?: "File read nahi ho payi."
-                }
+            }, "document-import").start()
         }
     }
 
@@ -154,15 +164,18 @@ private fun StudioHome() {
                         OutlinedButton(onClick = { text = ""; importMessage = null }) {
                             Text("Clear")
                         }
-                        OutlinedButton(onClick = {
-                            importLauncher.launch(
-                                arrayOf(
-                                    "text/plain",
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        OutlinedButton(
+                            enabled = !importing,
+                            onClick = {
+                                importLauncher.launch(
+                                    arrayOf(
+                                        "text/plain",
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                    )
                                 )
-                            )
-                        }) {
-                            Text("Import TXT / DOCX")
+                            }
+                        ) {
+                            Text(if (importing) "Importing..." else "Import TXT / DOCX")
                         }
                     }
                     Text("Characters: $chars    •    Estimated audio: $estimate",
