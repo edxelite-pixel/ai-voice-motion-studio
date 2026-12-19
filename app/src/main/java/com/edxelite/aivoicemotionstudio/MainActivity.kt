@@ -411,11 +411,10 @@ private fun StudioHome() {
                                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
                                     tts.synthesizeToFile(text.trim(), Bundle(), outputFile!!, utteranceId)
                                 else ->
-                                    @Suppress("DEPRECATION")
                                     tts.synthesizeToFile(
                                         text.trim(),
-                                        java.util.HashMap<String, String>(),
-                                        outputFile!!.absolutePath,
+                                        Bundle(),
+                                        outputFile!!,
                                         utteranceId
                                     )
                             }
