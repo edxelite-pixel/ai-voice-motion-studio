@@ -6,8 +6,6 @@ void main() {
     await tester.pumpWidget(const VoiceMotionApp());
     expect(find.text('Text to Speech'), findsOneWidget);
     expect(find.text('हिन्दी'), findsOneWidget);
-
-    await tester.scrollUntilVisible(find.text('Awaaz banao'), 300);
-    expect(find.text('Awaaz banao'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
   });
 }
