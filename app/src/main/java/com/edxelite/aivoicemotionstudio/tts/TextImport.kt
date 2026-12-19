@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.util.Xml
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 import org.xmlpull.v1.XmlPullParser
 
@@ -12,16 +14,13 @@ object TextImport {
     private const val MAX_XML_BYTES = 15 * 1024 * 1024
 
     fun read(context: Context, uri: Uri): String {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-            val output = input.readNBytes(MAX_COMPRESSED_BYTES + 1)
-            require(output.size <= MAX_COMPRESSED_BYTES) { "File 5 MB se badi hai." }
-            output
+        val bytes = context.contentResolver.openInputStream(uri)?.use {
+            readLimited(it, MAX_COMPRESSED_BYTES)
         } ?: error("File open nahi ho payi.")
 
         val mime = context.contentResolver.getType(uri).orEmpty()
         val name = uri.lastPathSegment.orEmpty().lowercase()
         val isDocx = mime.contains("wordprocessingml") || name.endsWith(".docx")
-
         val result = if (isDocx) readDocx(bytes) else bytes.toString(Charsets.UTF_8)
         return result.removePrefix("\uFEFF").trim()
     }
@@ -32,9 +31,7 @@ object TextImport {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.name == "word/document.xml") {
-                    val out = zip.readNBytes(MAX_XML_BYTES + 1)
-                    require(out.size <= MAX_XML_BYTES) { "DOCX document bahut bada hai." }
-                    found = out
+                    found = readLimited(zip, MAX_XML_BYTES)
                     break
                 }
             }
@@ -42,6 +39,7 @@ object TextImport {
         }
 
         val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
         parser.setInput(ByteArrayInputStream(documentXml), "UTF-8")
         val output = StringBuilder()
         var event = parser.eventType
@@ -57,5 +55,19 @@ object TextImport {
             event = parser.next()
         }
         return output.toString()
+    }
+
+    private fun readLimited(input: InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "File allowed size se badi hai." }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 }
