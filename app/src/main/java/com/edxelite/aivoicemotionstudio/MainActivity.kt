@@ -1,6 +1,16 @@
 package com.edxelite.aivoicemotionstudio
 
+import android.content.ContentValues
+import android.content.Intent
+import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -84,6 +94,14 @@ private fun StudioHome() {
     var ttsInitialized by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
+    var generating by remember { mutableStateOf(false) }
+    var generatedAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var generatedAudioFile by remember { mutableStateOf<File?>(null) }
+    var generatedAudioName by remember { mutableStateOf<String?>(null) }
+    var pendingAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingAudioFile by remember { mutableStateOf<File?>(null) }
+    var pendingAudioDescriptor by remember { mutableStateOf<ParcelFileDescriptor?>(null) }
+    var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsStatus by remember { mutableStateOf("Phone ka text-to-speech engine start ho raha hai...") }
 
     val tts = remember(context) {
@@ -111,6 +129,21 @@ private fun StudioHome() {
                 mainHandler.post {
                     speaking = false
                     ttsStatus = "Speech complete."
+                    if (generating) {
+                        runCatching { pendingAudioDescriptor?.close() }
+                        pendingAudioDescriptor = null
+                        pendingAudioUri?.let { uri ->
+                            val values = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+                            runCatching { context.contentResolver.update(uri, values, null, null) }
+                            generatedAudioUri = uri
+                        }
+                        pendingAudioFile?.let { generatedAudioFile = it }
+                        generatedAudioName = pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
+                        pendingAudioUri = null
+                        pendingAudioFile = null
+                        generating = false
+                        ttsStatus = "Audio file save ho gayi: " + (generatedAudioName ?: "audio.wav")
+                    }
                 }
             }
 
@@ -132,6 +165,7 @@ private fun StudioHome() {
         onDispose {
             tts.stop()
             tts.shutdown()
+            audioPlayer?.release()
         }
     }
 
