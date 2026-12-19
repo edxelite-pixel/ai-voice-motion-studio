@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edxelite.aivoicemotionstudio.tts.TextImport
 import com.edxelite.aivoicemotionstudio.tts.TextMetrics
+import com.edxelite.aivoicemotionstudio.subtitles.SpeechRange
 import com.edxelite.aivoicemotionstudio.subtitles.SubtitleCue
 import com.edxelite.aivoicemotionstudio.subtitles.SubtitleFormat
 import com.edxelite.aivoicemotionstudio.subtitles.SubtitleFormatter
