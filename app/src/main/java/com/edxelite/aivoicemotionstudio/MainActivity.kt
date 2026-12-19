@@ -100,6 +100,7 @@ private fun StudioHome() {
     var generatedAudioName by remember { mutableStateOf<String?>(null) }
     var pendingAudioUri by remember { mutableStateOf<Uri?>(null) }
     var pendingAudioFile by remember { mutableStateOf<File?>(null) }
+    var pendingAudioName by remember { mutableStateOf<String?>(null) }
     var pendingAudioDescriptor by remember { mutableStateOf<ParcelFileDescriptor?>(null) }
     var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsStatus by remember { mutableStateOf("Phone ka text-to-speech engine start ho raha hai...") }
@@ -133,14 +134,15 @@ private fun StudioHome() {
                         runCatching { pendingAudioDescriptor?.close() }
                         pendingAudioDescriptor = null
                         pendingAudioUri?.let { uri ->
-                            val values = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+                            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                             runCatching { context.contentResolver.update(uri, values, null, null) }
                             generatedAudioUri = uri
                         }
                         pendingAudioFile?.let { generatedAudioFile = it }
-                        generatedAudioName = pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
+                        generatedAudioName = pendingAudioName ?: pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
                         pendingAudioUri = null
                         pendingAudioFile = null
+                        pendingAudioName = null
                         generating = false
                         ttsStatus = "Audio file save ho gayi: " + (generatedAudioName ?: "audio.wav")
                     }
@@ -151,14 +153,34 @@ private fun StudioHome() {
             override fun onError(utteranceId: String?) {
                 mainHandler.post {
                     speaking = false
-                    ttsStatus = "Speech generate nahi ho payi. Phone ki voice settings check karo."
+                    ttsStatus = "Speech/audio generate nahi ho payi. Phone ki voice settings check karo."
+                    if (generating) {
+                        runCatching { pendingAudioDescriptor?.close() }
+                        pendingAudioUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                        pendingAudioFile?.let { runCatching { it.delete() } }
+                        pendingAudioDescriptor = null
+                        pendingAudioUri = null
+                        pendingAudioFile = null
+                        pendingAudioName = null
+                        generating = false
+                    }
                 }
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
                 mainHandler.post {
                     speaking = false
-                    ttsStatus = "Speech error (" + errorCode + "). Phone ki voice settings check karo."
+                    ttsStatus = "Speech/audio error (" + errorCode + "). Phone ki voice settings check karo."
+                    if (generating) {
+                        runCatching { pendingAudioDescriptor?.close() }
+                        pendingAudioUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                        pendingAudioFile?.let { runCatching { it.delete() } }
+                        pendingAudioDescriptor = null
+                        pendingAudioUri = null
+                        pendingAudioFile = null
+                        pendingAudioName = null
+                        generating = false
+                    }
                 }
             }
         })
@@ -365,7 +387,7 @@ private fun StudioHome() {
                                     put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
                                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
                                     put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/AI Voice Motion Studio")
-                                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                                 }
                                 outputUri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
                                     ?: throw IllegalStateException("Phone storage mein audio file create nahi ho payi.")
@@ -378,6 +400,7 @@ private fun StudioHome() {
                             }
                             pendingAudioUri = outputUri
                             pendingAudioFile = outputFile
+                            pendingAudioName = fileName
                             pendingAudioDescriptor = outputDescriptor
                             generating = true
                             ttsStatus = "Audio file ban rahi hai..."
@@ -394,6 +417,7 @@ private fun StudioHome() {
                                 outputFile?.delete()
                                 pendingAudioUri = null
                                 pendingAudioFile = null
+                                pendingAudioName = null
                                 pendingAudioDescriptor = null
                                 ttsStatus = "TTS provider audio file generate nahi kar paya."
                             }
@@ -404,6 +428,7 @@ private fun StudioHome() {
                             outputFile?.delete()
                             pendingAudioUri = null
                             pendingAudioFile = null
+                            pendingAudioName = null
                             pendingAudioDescriptor = null
                             ttsStatus = error.message ?: "Audio file create nahi ho payi."
                         }
