@@ -36,7 +36,7 @@ These are useful product requirements and behavior references; they are not yet 
 - `sherpa_onnx 2.0.1` declares Apache-2.0. Its v2.x release notes say espeak-ng was removed; do not bundle `espeak-ng-data` without a separate need and license review.
 - The English lexicon generation script points to Misaki `us_gold.json` and `us_silver.json`. Misaki publishes Apache-2.0, but the exact source revision and generated lexicon contents must be pinned and retained with notices before redistribution.
 - The Chinese lexicon is not needed for a Hindi/English-only first release; omit it unless Chinese is deliberately added and its data chain is audited.
-- In the Windows snapshot, `audioplayers` and `file_picker` are MIT; `sherpa_onnx` is Apache-2.0. `path_provider`, `shared_preferences`, `flutter_lints`, and the Flutter/Dart SDK are BSD-3-Clause. These conflict with a literal MIT/Apache-only dependency rule and need a policy decision before adding those packages to the clean app.
+- In the Windows snapshot, `audioplayers`, `file_picker`, `archive`, and `xml` are MIT; `sherpa_onnx` is Apache-2.0. `path_provider`, `shared_preferences`, `flutter_lints`, and the Flutter/Dart SDK are BSD-3-Clause. These conflict with a literal MIT/Apache-only dependency rule and need a policy decision before adding those packages to the clean app.
 - This is not yet a complete transitive dependency/SBOM audit and is not legal advice.
 
 ## Android-first implementation plan
