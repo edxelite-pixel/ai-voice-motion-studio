@@ -3,6 +3,7 @@ package com.edxelite.aivoicemotionstudio
 import android.content.ContentValues
 import android.content.Intent
 import android.media.MediaPlayer
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -61,6 +62,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edxelite.aivoicemotionstudio.tts.TextImport
 import com.edxelite.aivoicemotionstudio.tts.TextMetrics
+import com.edxelite.aivoicemotionstudio.subtitles.SubtitleCue
+import com.edxelite.aivoicemotionstudio.subtitles.SubtitleFormat
+import com.edxelite.aivoicemotionstudio.subtitles.SubtitleFormatter
+import com.edxelite.aivoicemotionstudio.subtitles.SubtitleGenerator
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -98,6 +103,8 @@ private fun StudioHome() {
     var generatedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var generatedAudioFile by remember { mutableStateOf<File?>(null) }
     var generatedAudioName by remember { mutableStateOf<String?>(null) }
+    var subtitleCues by remember { mutableStateOf(emptyList<SubtitleCue>()) }
+    var subtitleFormat by rememberSaveable { mutableStateOf(SubtitleFormat.SRT) }
     var pendingAudioUri by remember { mutableStateOf<Uri?>(null) }
     var pendingAudioFile by remember { mutableStateOf<File?>(null) }
     var pendingAudioName by remember { mutableStateOf<String?>(null) }
@@ -140,6 +147,11 @@ private fun StudioHome() {
                         }
                         pendingAudioFile?.let { generatedAudioFile = it }
                         generatedAudioName = pendingAudioName ?: pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
+                        val audioDuration = readAudioDurationMs(context, generatedAudioUri, generatedAudioFile)
+                            .takeIf { it > 0L }
+                            ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(text), speed) * 1000L).coerceAtLeast(1000L)
+                        subtitleCues = runCatching { SubtitleGenerator.generate(text, audioDuration) }
+                            .getOrDefault(emptyList())
                         pendingAudioUri = null
                         pendingAudioFile = null
                         pendingAudioName = null
@@ -220,6 +232,30 @@ private fun StudioHome() {
             }
         }
     }
+
+    val writeSubtitle: (Uri?) -> Unit = { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Subtitle file save nahi ho payi.")
+                output.bufferedWriter(Charsets.UTF_8).use {
+                    it.write(SubtitleFormatter.format(subtitleCues, subtitleFormat))
+                }
+            }.onSuccess {
+                ttsStatus = "Subtitle file save ho gayi."
+            }.onFailure {
+                ttsStatus = it.message ?: "Subtitle file save nahi ho payi."
+            }
+        }
+    }
+    val saveSrtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/x-subrip"),
+        onResult = writeSubtitle
+    )
+    val saveVttLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/vtt"),
+        onResult = writeSubtitle
+    )
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -378,11 +414,12 @@ private fun StudioHome() {
                         generatedAudioUri = null
                         generatedAudioFile = null
                         generatedAudioName = null
+                        subtitleCues = emptyList()
                         var outputUri: Uri? = null
                         var outputFile: File? = null
                         var outputDescriptor: ParcelFileDescriptor? = null
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                 val values = ContentValues().apply {
                                     put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
                                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
@@ -463,7 +500,7 @@ private fun StudioHome() {
                         Text("Generated audio", style = MaterialTheme.typography.titleMedium)
                         Text(name, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "Saved location: Music/AI Voice Motion Studio"
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "Saved location: Music/AI Voice Motion Studio"
                             else "Saved location: " + (generatedAudioFile?.absolutePath ?: "App Music folder"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -497,6 +534,47 @@ private fun StudioHome() {
                     }
                 }
             }
+            if (subtitleCues.isNotEmpty()) {
+                Card {
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Subtitles", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Audio duration ke hisaab se sentence-wise timing. Exact word-level sync abhi available nahi hai.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = subtitleFormat == SubtitleFormat.SRT,
+                                onClick = { subtitleFormat = SubtitleFormat.SRT },
+                                label = { Text("SRT") }
+                            )
+                            FilterChip(
+                                selected = subtitleFormat == SubtitleFormat.VTT,
+                                onClick = { subtitleFormat = SubtitleFormat.VTT },
+                                label = { Text("VTT") }
+                            )
+                        }
+                        Text("${subtitleCues.size} subtitle cues ready", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = {
+                                val baseName = (generatedAudioName ?: "AI_Voice_Studio").removeSuffix(".wav")
+                                if (subtitleFormat == SubtitleFormat.SRT) {
+                                    saveSrtLauncher.launch("$baseName.srt")
+                                } else {
+                                    saveVttLauncher.launch("$baseName.vtt")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Save ${subtitleFormat.name} subtitle")
+                        }
+                    }
+                }
+            }
             Text(
                 "Ye pehla device-voice mode hai. Voice phone ke TTS provider ki hai; app model ya voice files bundle nahi karti. Offline availability phone aur downloaded voice par depend karti hai.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -519,5 +597,24 @@ private fun PauseControl(label: String, value: Int, onValueChange: (Int) -> Unit
             onValueChange = { onValueChange(it.toInt()) },
             valueRange = 0f..3000f
         )
+    }
+}
+
+
+private fun readAudioDurationMs(
+    context: android.content.Context,
+    uri: Uri?,
+    file: File?
+): Long {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        if (uri != null) retriever.setDataSource(context, uri)
+        else if (file != null) retriever.setDataSource(file.absolutePath)
+        else return 0L
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } catch (_: Exception) {
+        0L
+    } finally {
+        runCatching { retriever.release() }
     }
 }
