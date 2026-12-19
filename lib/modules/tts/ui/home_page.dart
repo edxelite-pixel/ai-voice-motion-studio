@@ -53,7 +53,7 @@ class _HomePageState extends State<HomePage> {
             Card(child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Your text', style: Theme.of(context).textTheme.titleMedium), Text('${_textController.text.trim().isEmpty ? 0 : _textController.text.trim().split(RegExp(r'\\s+')).length} words', style: TextStyle(color: colors.onSurfaceVariant))]),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Your text', style: Theme.of(context).textTheme.titleMedium), Text('${_textController.text.trim().isEmpty ? 0 : _textController.text.trim().split(RegExp(r'\s+')).length} words', style: TextStyle(color: colors.onSurfaceVariant))]),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _textController,
