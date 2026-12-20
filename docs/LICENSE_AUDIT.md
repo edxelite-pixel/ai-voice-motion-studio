@@ -106,3 +106,58 @@ Sources reviewed:
 This is a potentially better route for the strict provenance requirement than adopting a pretrained voice model with undisclosed training data: train the speaker model and vocoder from scratch on recordings the user owns or is authorized to use. It is not yet a proven product solution. The exact training-data quantity, quality target, GPU requirements, resulting model size, Android runtime and complete dependency licence chain must be measured before committing to this architecture.
 
 Source: ESPnet official repository and TTS recipe documentation: https://github.com/espnet/espnet and https://espnet.github.io/espnet/recipe/tts1.html
+
+
+## ESPnet clean-room VITS path: deeper dependency and Android review (2026-12-20)
+
+### What is confirmed
+
+- ESPnet's main repository declares Apache-2.0 and provides a single-speaker VITS training recipe. The recipe documents 22.05 kHz and 44.1 kHz examples and exposes text frontend selection. It is a training framework, not a ready-to-ship Android voice model.
+- ESPnet's espnet_onnx exporter/wrapper declares MIT in its repository copyright notice. It documents exporting a trained TTS model to ONNX and quantizing it.
+- ONNX Runtime provides an Android package for Java/Kotlin, so an ONNX inference route is technically available for a native Android app. This proves runtime availability only; it does not prove that a particular exported VITS graph is compatible, small enough, fast enough, or high-quality on target phones.
+- ESPnet's default documented Hindi phonemizer option is espeak_ng_hindi, which calls the eSpeak phonemizer backend. eSpeak NG is GPL-3.0-or-later. **This default Hindi frontend is blocked by our project policy and must not be bundled or linked into the app.**
+- ESPnet's none frontend is documented as space-separated tokenization. That does not by itself establish good Hindi grapheme/phoneme handling. A custom original Hindi G2P/tokenizer, or a separately audited permissive implementation, would be required. English must also use a separately audited frontend or a carefully defined grapheme/token strategy; do not silently pull in an unreviewed lexicon.
+- ESPnet has optional dependency groups (including TTS and training). Its package metadata lists many Python/native dependencies, and optional recipe helpers can add more. The fact that the main repository is Apache-2.0 does not clear the full training/export environment.
+
+### Current component-level status
+
+| Component / path | Declared licence / evidence | Status |
+|---|---|---|
+| ESPnet core | Apache-2.0, upstream repository and package metadata | **Code licence passes preliminarily**; exact pinned revision and transitive package inventory still required |
+| ESPnet single-speaker VITS recipe | First-party recipe/config/code in ESPnet | **Promising**, but recipe-specific scripts, data prep and optional packages need a file-by-file audit |
+| ESPnet Hindi espeak_ng_hindi frontend | Uses eSpeak backend; eSpeak NG is GPL-3.0-or-later | **Reject** under project policy |
+| Custom Hindi G2P/tokenizer | Could be original project code, subject to code review and ownership confirmation | **Potentially acceptable**; must not depend on GPL data/code |
+| ESPnet-ONNX exporter/wrapper | MIT copyright notice in upstream repository | **Preliminary pass**; pin revision and audit exporter dependencies |
+| ONNX Runtime Android | Official Android Java/Kotlin package documented by ONNX Runtime | **Platform route available**; pin artifact and verify its exact licence/notices and ABI coverage |
+| User's own recordings and transcripts | User-supplied, consented source material | **Potentially suitable training data**; require rights/consent confirmation, secure local handling and no third-party corpus mixing |
+| VITS checkpoint trained from scratch on only the user's data | No pretrained checkpoint needed in principle | **Not yet validated**; quality, required recording volume, training cost, model size and mobile latency unknown |
+
+### Architecture decision at this stage
+
+Continue only as a **research prototype path**, not a production integration:
+1. Use a minimal single-speaker VITS recipe, training from random initialization on only the voice owner's consented recordings and transcripts. Do not use pretrained weights, public corpora, downloaded lexicons or preset voice assets in this clean-room experiment.
+2. Replace the GPL eSpeak Hindi frontend with a project-authored Hindi text normalizer + G2P/tokenizer. Audit every source file and training helper to ensure no GPL phonemizer is imported indirectly.
+3. Keep training/export on a local desktop or workstation for the first feasibility experiment; this is not a cloud service and avoids claiming that a normal Android phone can train a full VITS model.
+4. Export the resulting checkpoint to ONNX with the MIT-licensed ESPnet-ONNX path, then test it using ONNX Runtime Android. Confirm graph ops, numerical parity, CPU latency, peak RAM, APK/app size, audio quality and ABI/device compatibility.
+5. For the English path, start with a separately defined, audited grapheme/phoneme frontend. Do not use g2p_en or a pronunciation dictionary until its code, lexicon data and dependency licences are checked independently.
+6. If from-scratch training with a single user's recordings cannot reach intelligible and stable quality, stop and reassess rather than quietly introducing an opaque pretrained checkpoint or unlicensed corpus.
+
+### Remaining blockers before implementation
+
+- Full pinned lockfile/SBOM for the exact espnet[tts,train] subset and exporter environment, with each Python package, native library and optional helper licence checked.
+- Exact VITS recipe files and shell helper scripts to be pinned and reviewed; no assumption that every ESPnet recipe is dependency-minimal.
+- Custom Hindi G2P/tokenizer specification and code audit; the default eSpeak path is explicitly excluded.
+- English frontend/normalizer/number expansion audit.
+- Reproducible test dataset and explicit consent/ownership record for the speaker's recordings.
+- Training compute/time and recording-duration experiment.
+- ONNX export compatibility and Android device benchmark.
+
+Sources:
+- ESPnet project licence and repository: https://github.com/espnet/espnet
+- ESPnet VITS recipe and text frontend documentation: https://espnet.github.io/espnet/recipe/tts1.html
+- ESPnet package dependency groups: https://github.com/espnet/espnet/blob/master/pyproject.toml
+- ESPnet Hindi tokenizer implementation: https://github.com/espnet/espnet/blob/master/espnet2/text/phoneme_tokenizer.py
+- eSpeak NG GPL-3.0-or-later licence: https://github.com/espeak-ng/espeak-ng
+- ESPnet-ONNX MIT notice and export workflow: https://github.com/espnet/espnet_onnx
+- ONNX Runtime Android deployment: https://onnxruntime.ai/docs/tutorials/mobile/
+- ONNX Runtime Android install instructions: https://onnxruntime.ai/docs/install/
