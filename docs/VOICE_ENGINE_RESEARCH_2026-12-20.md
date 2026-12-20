@@ -309,3 +309,14 @@ Pinned source files:
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/__init__.py
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/get_config.py
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/utils/onnx_export.py
+
+
+## Parallel model discovery sweep (2026-12-20)
+
+A broad parallel discovery sweep across Hugging Face, GitHub and Google AI Edge surfaced and compared Mithi Tiny/Edge/Flash, Kokoro-82M LiteRT, Suzune S1 Flash/ONNX, Goonj-1-82M, Maya 2 Native, Swan 1.0, Spark-Somya-TTS, Thiva-indic, DhVaani MNN, IndicF5, Indic Parler-TTS, Pocket TTS Hindi, XTTS-v2 and DviTTS-Nano. The common gate checked Hindi+English, Android/offline evidence, model/weight licence, training-data rights, dependency closure and voice cloning.
+
+No model passed every mandatory gate. The strongest Android technical reference is Kokoro-82M LiteRT: official Google MediaPipe TTS docs list Hindi locale and Apache bundle/runtime, the repository provides Kotlin integration, and published phone benchmarks are available. However, upstream Kokoro training disclosure includes CC-BY-3.0 Koniwa audio and CC-BY-4.0 SIWIS audio; no reference voice cloning is provided. It is therefore not approved under the current strict policy.
+
+Mithi models are small and phone-oriented but quick-start runtime pulls eSpeak NG / phonemizer dependencies and training-data rights are not fully itemized. Suzune and Goonj derive from Kokoro; Goonj additionally uses ElevenLabs persona references and Fish Audio S2 Pro synthetic speech, so commercial training-audio rights are not cleared. Maya 2 and Swan support cloning but are too large for ordinary Android phones and have CC-BY / undisclosed provenance issues. Other candidates fail language, data licence, model size, or Android proof. Full candidate-by-candidate matrix and sources: docs/MODEL_SWEEP_2026-12-20.md.
+
+This was a broad public-catalog sweep, not a guarantee that every internet model was enumerated. No Android code, dependencies, training environment or APK changed.
