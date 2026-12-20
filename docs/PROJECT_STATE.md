@@ -170,3 +170,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - A narrow Hindi + English build appears compatible with the project policy: Apache-2.0 core/C ABI, hand-written Apache-2.0 Hindi data and BSD-2-Clause CMUdict-derived English lexicon. Build without default features and explicitly include only `embed-en-us,embed-hi`; do not include the optional Misaki/Kokoro dictionaries or CC-BY-SA language packs.
 - The C ABI builds as `cdylib`/ `staticlib`, making Android JNI integration plausible. No NDK build, JNI bridge, ABI packaging, Android runtime or pronunciation QA has been completed.
 - Next step: create an isolated arm64-v8a native build prototype with a pinned upstream revision and golden Hindi/English text tests. This is a G2P frontend only; a compatible, commercially clear TTS training/inference engine is still needed.
+
+
+### Additional bilingual TTS candidate audit (2026-12-20)
+
+- Added `docs/ADDITIONAL_TTS_CANDIDATE_AUDIT_2026-12-20.md` after reviewing Mithi v2 Flash, Mithi Tiny, Mithi v1 Edge, Spark-Somya-TTS and TruthShield VoiceGen.
+- None passes all project gates. Mithi models remain blocked by eSpeak/phonemizer dependencies, incomplete training-data provenance and no verified Android + My Voice path; Spark-Somya lacks documented English support and Android CPU deployment; TruthShield lacks verified dataset/speaker rights and Android proof.
+- Identified Cognegica's Hindi + English studio speech dataset as a possible clean-room training-data procurement lead. Its public listing claims commercial voice-cloning/training rights, but the contract, price, sample, legal entity and complete source/consent records have not been verified. It is **not approved data** and no purchase/contact was made.
+- No model, dataset, app dependency or production UI was added. The Android app remains unchanged. Continue searching for a candidate that passes every gate; do not lower the licence policy.
