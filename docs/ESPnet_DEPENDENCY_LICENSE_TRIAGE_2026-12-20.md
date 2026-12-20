@@ -215,3 +215,38 @@ Package-level licence data is not a complete binary distribution audit. NumPy's 
 - Torchaudio 2.11 API/dependency notes: https://docs.pytorch.org/audio/stable/installation.html
 - PyPI metadata licence-field limitations: https://docs.pypi.org/project_metadata/
 
+
+
+## Active VITS import closure: additional optional-package narrowing
+
+A pinned code search across `espnet2` and inspection of the relevant source files found:
+
+- `torch_complex` is imported by `espnet2/layers/stft.py`, which is used by `LogMelFbank`; retain it for the current stock VITS spectral-loss path. Its PyPI metadata reports Apache-2.0.
+- `sentencepiece` is imported at module scope by `espnet2/text/sentencepiece_tokenizer.py`; `build_tokenizer.py` imports that module even when the selected token type is `char`. A small lazy-import change in `build_tokenizer.py` can likely omit SentencePiece from the character-token route. SentencePiece 0.2.1 reports Apache-2.0, so keeping it is also policy-compatible if the import refactor is not worth the maintenance burden.
+- `einops` code-search hits in ESPnet2 were in Beats and GAN codec modules, not the GAN-TTS/VITS route reviewed. Likely removable after recursive import trace.
+- `filelock` hits were in ASR encoders and inference entry points, not the VITS GAN training path. Likely removable after recursive import trace.
+- `huggingface_hub` hits in ESPnet2 were in speech-language-model/untrusted-bundle areas, not the reviewed VITS route. The Model Zoo downloader is also lazy. Likely removable if no bundle/model-download helper is imported.
+- `hydra` / `omegaconf` hits were in state-space models and optional augmentation configuration handling. The VITS recipe uses a plain YAML config and can disable augmentation; likely removable if the selected task does not invoke those paths.
+- `torch_complex` remains the one confirmed direct third-party package among this group for the current LogMel/STFT route. `sentencepiece` is a low-risk Apache-licensed dependency that can be retained or made lazy.
+
+### Candidate minimal runtime/training dependency set (not yet resolved)
+
+This is an import-informed hypothesis, not a lockfile or install instruction:
+
+**Core candidates to retain**
+- Python 3.12 or 3.13.
+- PyTorch from ESPnet's supported set: 2.11.0, 2.13.0 or 2.14.0.
+- Torchaudio 2.11.0 (stable ABI pairing; BSD-2-Clause).
+- NumPy 2.x and SciPy (BSD-3-Clause package licences; wheel-native-library review still required).
+- PyYAML (MIT), typeguard (MIT), humanfriendly (MIT), packaging (MIT), configargparse (MIT).
+- `torch-complex` (Apache-2.0).
+- `sentencepiece==0.2.1` (Apache-2.0) unless the char-token lazy-import patch is adopted.
+- Build-only: setuptools (MIT), wheel (MIT), setuptools-scm (MIT; exact release still to verify).
+
+**Candidate exclusions requiring the import trace**
+- `librosa`, `soundfile`, `omniio`, `tqdm`, `espnet-model-zoo`, `huggingface-hub`, `filelock`, `einops`, `hydra-core`, `omegaconf`, Lightning, TensorBoard, W&B, Matplotlib, NLTK, Dask, datasets, DuckDB and `torch_optimizer`.
+- `pyworld`, eSpeak/G2P, `espnet_tts_frontend`, Vocos and other `[tts]` extras remain excluded from the char-token/no-pitch/no-energy experiment.
+
+The selected PyTorch/TorchAudio wheels still require an exact binary SBOM. PyTorch's own licence is BSD-3-Clause and TorchAudio's is BSD-2-Clause, but do not infer that every binary bundled in a CUDA/CPU wheel shares those licences. Likewise, the NumPy wheel's platform-specific BLAS/compiler runtime closure must be recorded. The first clean-room experiment should keep these training wheels in an isolated workstation environment and must not copy them into the Android application.
+
+Torchaudio 2.11 also changed audio I/O: `torchaudio.load()` and `torchaudio.save()` are thin wrappers around TorchCodec. Avoid those APIs in the WAV-only reader/writer; use the separately audited SciPy WAV adapter instead.
