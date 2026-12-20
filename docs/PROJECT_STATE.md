@@ -310,3 +310,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - Detailed evidence and links: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
 
 - Follow-up pinned-source check: PyTorch v2.11.0 `torch/__init__.py` imports `typing_extensions` directly at module import. PSF-2.0 is therefore a confirmed runtime blocker for unmodified PyTorch, not just metadata. A clean-room replacement shim or patch would need a complete API/import audit and regression tests; none has been attempted.
+
+
+### PyTorch dependency path reassessment — 2026-12-20
+
+- Corrected FileLock finding: FileLock 3.18.0 is Unlicense, but PyTorch 2.11.0 does not pin that version. FileLock 4.0.9 source is MIT, Python >=3.10, exports the API symbols used by inspected PyTorch paths, and declares no runtime third-party dependencies. Candidate pin 4.0.9 replaces the earlier blanket FileLock blocker, pending exact artifact/hash and regression checks.
+- Python 3.13 standard library supplies the core typing symbols used by PyTorch 2.11.0 source plus `warnings.deprecated`. A first-party compatibility shim/patch may avoid the separate PSF-licensed typing-extensions package; it is not yet implemented or approved.
+- No-install smoke test in the existing Python 3.13.5 + PyTorch/TorchAudio 2.10.0 CPU environment: temporary stdlib shim, FileLock blocked, `TORCHDYNAMO_DISABLE=1`; torch.nn forward/backward, AdamW step and TorchAudio MelSpectrogram passed. This is not an exact PyTorch 2.11.0 or ESPnet VITS training test.
+- NumPy/SciPy wheel native-library licences, exact PyTorch/TorchAudio wheel SBOM, and the complete VITS import closure remain open. No install, training, export or Android changes.
+- Full evidence: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
