@@ -298,3 +298,13 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - A no-install SciPy WAV adapter smoke test succeeded for PCM16 and float32 round-trips; PCM24 read convention was verified (SciPy returns left-aligned int32, normalize by 2^31). A WAV-only reader/writer is feasible, but multi-column, slicing, subtype and error semantics still need unit tests before replacing ESPnet's SoundScpReader.
+
+
+### PyTorch / NumPy strict-licence gate — 2026-12-20
+
+- Checked pinned PyTorch v2.11.0 setup metadata: its runtime requirements include `typing-extensions` (PSF-2.0) and `filelock` (PyPI 3.18.0: Unlicense). Both fall outside the strict MIT / Apache-2.0 / BSD-only policy. This supersedes the earlier preliminary filelock MIT note; exact version matters.
+- NumPy's official docs state that most PyPI wheels bundle OpenBLAS (BSD family) and libgfortran (GPL-3.0-with-GCC-exception); NumPy source metadata also includes 0BSD, MIT and CC0-1.0 components. A package-level BSD label is not sufficient for approval. SciPy wheels likewise need exact native-library review.
+- PyTorch v2.11.0 main project source licence is BSD-3-Clause, but selected CPU/CUDA wheel contents and bundled native libraries still require an artifact-specific SBOM.
+- Decision: do not install or train with the normal PyTorch/NumPy stack under the current policy. Research a narrowly maintained source-build/minimal-dependency route; if it cannot pass, reject this training stack without relaxing the user's licence rule.
+- No packages installed, no environment created, no app code changed, no APK build.
+- Detailed evidence and links: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
