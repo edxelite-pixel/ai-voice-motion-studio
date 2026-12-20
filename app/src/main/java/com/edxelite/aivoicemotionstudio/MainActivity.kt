@@ -472,17 +472,12 @@ private fun StudioHome() {
                             ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(pendingSpeechText), speed) * 1000L).coerceAtLeast(1000L)
                         val capturedRanges = synchronized(speechRanges) { speechRanges.toList() }
                         val sampleRate = speechSampleRate.get()
-                        subtitleCues = runCatching {
-                            if (capturedRanges.isNotEmpty() && sampleRate > 0) {
-                                SubtitleGenerator.generateFromRanges(
-                                    pendingSpeechText.trim(), audioDuration, sampleRate, capturedRanges
-                                )
-                            } else {
-                                SubtitleGenerator.generate(pendingSpeechText.trim(), audioDuration)
-                            }
-                        }.getOrElse {
-                            SubtitleGenerator.generate(pendingSpeechText.trim(), audioDuration)
-                        }
+                        subtitleCues = SubtitleGenerator.generateBestEffort(
+                            pendingSpeechText.trim(),
+                            audioDuration,
+                            sampleRate,
+                            capturedRanges
+                        )
                         pendingAudioUri = null
                         pendingAudioFile = null
                         pendingAudioName = null
