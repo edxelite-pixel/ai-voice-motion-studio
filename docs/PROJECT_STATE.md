@@ -206,3 +206,7 @@ The installed Android TTS provider and its voices are third-party components gov
 - Important limitation: ordinary single-speaker VITS is a trained-speaker model, not zero-shot voice cloning. It cannot by itself fulfil arbitrary-user My Voice; that feature still requires a separately cleared reference-conditioned engine or a costly per-profile training design.
 - The official VITS reference recipe documents testing on 4× V100 32 GB and around two weeks for the reference run. This is not a minimum hardware guarantee; no training job has been started and no dataset has been purchased.
 - Full details and references: `docs/VOICE_ENGINE_RESEARCH_2026-12-20.md`. Android app remains unchanged; no new engine or dependency has been added.
+
+
+- Current ESPnet upstream dependency metadata was fetched directly and captured in the research report. A positive fix is that upstream replaced redistribution-restricted kaldiio with MIT-licensed omniio. However, exact VITS import closure, transitive licences and SBOM remain open; no training environment was installed and no model training was started.
+- Next gate remains a pinned minimal install/import trace and licence inventory before any smoke training. No Android code or APK changed.
