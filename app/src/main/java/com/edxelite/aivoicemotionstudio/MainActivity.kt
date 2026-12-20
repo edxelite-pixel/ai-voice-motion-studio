@@ -172,12 +172,43 @@ private fun StudioHome() {
                     if (generating) {
                         runCatching { pendingAudioDescriptor?.close() }
                         pendingAudioDescriptor = null
-                        pendingAudioUri?.let { uri ->
-                            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                            runCatching { context.contentResolver.update(uri, values, null, null) }
-                            generatedAudioUri = uri
+                        val audioSaved = when {
+                            pendingAudioUri != null -> {
+                                val uri = pendingAudioUri!!
+                                val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                                val publishedRows = runCatching {
+                                    context.contentResolver.update(uri, values, null, null)
+                                }.getOrDefault(0)
+                                if (publishedRows > 0) {
+                                    generatedAudioUri = uri
+                                    true
+                                } else {
+                                    runCatching { context.contentResolver.delete(uri, null, null) }
+                                    false
+                                }
+                            }
+                            pendingAudioFile != null -> {
+                                val file = pendingAudioFile!!
+                                if (file.exists() && file.length() > 44L) {
+                                    generatedAudioFile = file
+                                    true
+                                } else {
+                                    runCatching { file.delete() }
+                                    false
+                                }
+                            }
+                            else -> false
                         }
-                        pendingAudioFile?.let { generatedAudioFile = it }
+                        if (!audioSaved) {
+                            pendingAudioUri = null
+                            pendingAudioFile = null
+                            pendingAudioName = null
+                            pendingSpeechText = ""
+                            generating = false
+                            subtitleCues = emptyList()
+                            ttsStatus = "Audio bani, lekin phone mein save/publish nahi ho payi. Dobara try karo."
+                            return@post
+                        }
                         generatedAudioName = pendingAudioName ?: pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
                         val audioDuration = readAudioDurationMs(context, generatedAudioUri, generatedAudioFile)
                             .takeIf { it > 0L }
