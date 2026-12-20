@@ -20,6 +20,9 @@ object SubtitleGenerator {
             val words = sentence.split(Regex("\\s+"))
             words.chunked(MAX_WORDS_PER_CUE).map { it.joinToString(" ") }
         }.filter { it.isNotBlank() }
+        require(durationMs >= chunks.size.toLong()) {
+            "Audio duration is too short to assign a positive time range to every subtitle cue."
+        }
 
         val weights = chunks.map { chunk ->
             chunk.split(Regex("\\s+")).size.coerceAtLeast(1)
