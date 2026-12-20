@@ -414,3 +414,29 @@ Sources inspected:
 - Android AAR dependencies: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/android/build.gradle.kts
 - Kotlin core dependencies: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/core/build.gradle.kts
 - Android demo dependencies: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/demo/build.gradle.kts
+
+
+
+## Pocket TTS Hindi and uccharan frontend review (2026-12-20)
+
+### Pocket TTS Hindi v0.1 — rejected for current shipping policy
+
+- Found a Hindi-only prompt-based voice-cloning model with a five-graph ONNX CPU bundle and a native C++ runtime snapshot. The public model card describes 109.5M parameters, 219 MB BF16 weights, approximately 240 MB selectively quantized ONNX bundle, 24 kHz output, and reference-audio voice conditioning. This is materially closer to a practical Android prototype than the earlier 2B–3B candidates, but no Android build or device benchmark has been performed for this project.
+- The model card explicitly declares the Hindi model weights **CC-BY-4.0**. Its disclosed training data is AI4Bharat IndicVoices Hindi (803.31 hours) and Kathbath Hindi (128.81 hours), both also identified as CC-BY-4.0 in the model notice. Pocket TTS / Mimi runtime components are identified as MIT, but permissive runtime code does not change the model-weight/data licence.
+- The model is Hindi-only; English/code-switching was not systematically tested. Its training data had effectively no punctuation coverage; numbers, abbreviations, rare names and long-form text require broader evaluation. The published CPU benchmark is on an AMD EPYC server, not an Android handset. The model card labels it an early research release.
+- **Decision: NOT APPROVED for bundling or use as a base checkpoint under the current MIT/Apache/BSD-only policy.** Keep only as an engineering reference for the ONNX/native inference shape. Do not download or integrate its weights into the Android app.
+- Sources: https://huggingface.co/saryps-labs/pocket-tts-hindi ; https://huggingface.co/saryps-labs/pocket-tts-hindi/blob/main/onnx/README.md
+
+### uccharan 1.2.2 — promising G2P/text frontend, not a TTS engine
+
+- Found an Apache-2.0 Python/Rust/JavaScript/C pronunciation and text-normalization package. Its published feature list includes Hindi and English phonemization, Hindi schwa/nasal handling, mixed-script support, number/date normalization, and training-data preparation helpers for Piper, Matcha-TTS and icefall-style recipes.
+- PyPI metadata identifies the package as Apache-2.0 and its notice lists CMU Pronouncing Dictionary BSD-2-Clause and Misaki Apache-2.0 data/code. Optional `xlit-*` transliteration and `wikipron-*` packs are CC-BY-SA-4.0 and must be excluded under our policy. Do not call those optional packs or rely on them in a commercial build.
+- The package provides a useful research route for a project-authored, consent-only voice-training corpus frontend. However, it is not a speech synthesis model, does not itself establish a fully permissive training/inference stack, and its Android NDK/native packaging, transitive runtime dependencies, Hindi/English phoneme output compatibility and exact bundled-data closure have not been audited.
+- **Decision: research candidate only.** Audit the pinned source distribution and native C/Rust build first, explicitly exclude CC-BY-SA packs, and evaluate it independently as a G2P/normalization helper. Do not add it to the Android app yet.
+- Sources: https://pypi.org/project/uccharan/ ; https://github.com/cB-Sigma/uccharan
+
+### Updated My Voice direction
+
+- Pocket TTS Hindi demonstrates a compact Hindi prompt-cloning architecture, but its CC-BY model weights and Hindi-only coverage make it unsuitable under the current product policy.
+- The cleanest remaining path is still an independently authored frontend plus a permissively licensed training/inference stack trained from scratch only on the consenting user's own recordings and transcripts. This is a research path, not yet a selected implementation.
+- Do not begin the My Voice production UI or add model/runtime dependencies until a minimal dependency closure, training compute requirement, export route and Android inference benchmark are verified.
