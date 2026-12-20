@@ -377,3 +377,40 @@ Decision gate: do not bundle the Hindi model until the upstream response is suff
 - Software Mansion's official contact page lists the project enquiry email as projects@swmansion.com: https://swmansion.com/contact/ . A direct email draft is ready in the section above.
 - Sending the email is pending a connected mail account. Do not claim the maintainer has been contacted until an actual sent-message confirmation is available.
 - The Hindi Phonemis model remains NOT APPROVED for commercial bundling pending written clarification.
+
+
+## DviTTS-Nano Android candidate review (2026-12-20)
+
+A new technically relevant candidate was found: Prakhar Khatri's DviTTS-Nano.
+
+### Technical fit
+
+- Model card describes English plus six Indian languages: Hindi, Marathi, Bengali, Punjabi, Gujarati and Odia.
+- Model is a 110M-parameter distilled stage-1 model, one-step stage 2, and 21M decoder. The phone ONNX subset is approximately 351 MB; the model card identifies a 23 MB 8-bit decoder for phones.
+- The author publishes a Kotlin Android library/demo using ONNX Runtime for Android. The Android project is structured as a pure Kotlin/JVM core, an Android AAR wrapper and a Compose demo. The declared Android module uses ONNX Runtime Android 1.32.0; minimum SDK 26; demo ABI filter arm64-v8a.
+- Author-reported Snapdragon 8 Gen 3 results: real-time factor 0.58 and peak memory 753 MB on the model card's phone build. The first audio of a sentence takes about 3 seconds; no streaming and no emotion/style control.
+- Nano has 18 preset voices only; it does not clone a new voice from user recordings. The larger DviTTS model is the route for 3–10 second reference-audio voice cloning, but is a different, larger GPU-oriented model.
+- Every output carries an inaudible AudioSeal watermark by default.
+- These are maintainer-reported benchmarks and code descriptions, not tests performed on our target devices.
+
+### Licence and provenance blockers
+
+- The repository/model card labels the code and weights Apache-2.0.
+- The same model card explicitly discloses training data under CC-BY-4.0: Emilia-YODAS English subset, LibriTTS/LibriTTS-R, VCTK, and AI4Bharat Rasa, IndicVoices-R and IndicVoices training split. Preset voice speakers are from Rasa, IndicVoices-R and LibriTTS-R, also CC-BY-4.0. This falls outside our current strict MIT/Apache/BSD-only third-party asset policy.
+- The published Python text frontend uses `num2words` LGPL-2.1 unmodified and `indic-numtowords` MIT. This is a blocker for that Python frontend as packaged. The Android Kotlin port appears to be a separate line-by-line implementation; its full runtime dependency closure and any equivalent number-normalization code still need source-level audit. Do not claim the Android AAR is clear based only on the Gradle snippets reviewed.
+- The base Fun-CosyVoice3 model is identified as Apache-2.0, AudioSeal MIT and Silero VAD MIT, but this does not remove the CC-BY training-data provenance or LGPL Python frontend issues.
+- No independent model-weight lineage/redistribution rights statement beyond the model card has been obtained.
+
+### Decision
+
+**DviTTS-Nano is the strongest Android engineering reference found so far, but is NOT APPROVED for inclusion under the current project licence policy.** Its documented phone footprint and native Kotlin/ONNX implementation make it useful as a design/benchmark reference only. Do not bundle its weights, preset voice assets, or runtime until the CC-BY dataset rights question is resolved and the exact Android runtime/source dependency closure is audited. Do not copy code into our app without a separate file-by-file licence review.
+
+Potential future path: ask the author whether there is a commercially redistributable checkpoint trained only on datasets/components compatible with our policy, and whether the Android-specific number normalizer can be used without the LGPL Python package. No contact has been made.
+
+Sources inspected:
+- Model card: https://huggingface.co/prakharkhatri/dvitts-nano
+- Android/Kotlin source repository: https://github.com/codeprakhar25/dvitts-nano
+- Android Gradle root: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/build.gradle.kts
+- Android AAR dependencies: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/android/build.gradle.kts
+- Kotlin core dependencies: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/core/build.gradle.kts
+- Android demo dependencies: https://github.com/codeprakhar25/dvitts-nano/blob/main/android/demo/build.gradle.kts
