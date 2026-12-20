@@ -409,3 +409,61 @@ Python documentation:
 
 - Ran a no-install Python 3.13.5 smoke test using the existing PyTorch/TorchAudio 2.10 CPU environment; forward/backward, AdamW step and MelSpectrogram passed with the temporary stdlib shim, FileLock blocked and TorchDynamo disabled.
 - No packages installed, no environment created, no source patch or compatibility shim committed, no training run performed, no Android app changes, and no APK build.
+
+
+## NumPy/SciPy-free VITS core feasibility — 2026-12-20
+
+A source-level audit of the attested ESPnet release commit `15aec4e0a7f64609f16198e93c31345346e4c06c` found a narrower route than installing the full ESPnet training stack: retain the Apache-licensed VITS model components, but supply a small project-maintained Torch-only training harness and WAV-only data path. This could avoid NumPy, SciPy, SoundFile, librosa, Numba and the generic ESPnet dataset/preprocessor stack entirely. It is a feasibility direction, not yet a fork or approved implementation.
+
+### VITS model-core import findings
+
+Inspected model modules include VITS, HiFi-GAN generator/discriminators/losses, WaveNet, VITS flow, duration predictor, posterior encoder, residual coupling, text encoder, conformer encoder, STFT and complex conversion.
+
+The direct NumPy use in the model path appears narrow:
+- `hifigan/hifigan.py`: `np.prod(upsample_scales)` only; replace with `math.prod`.
+- `vits/generator.py`: `np.prod(decoder_upsample_scales)` only; replace with `math.prod`.
+- `vits/transform.py`: one `np.log(np.exp(x) - 1)` constant; replace with the mathematically equivalent stable `math.log(math.expm1(x))` and test numerically.
+- `vits/monotonic_align/__init__.py`: uses NumPy conversion/arrays plus Numba for the dynamic-programming maximum path. This is the main model-core NumPy/Numba blocker.
+- `legacy/nets/pytorch_backend/nets_utils.py`: imports NumPy at module scope, but the VITS/conformer path uses Torch mask/activation helpers from this broad utility module. A minimal local helper module or lazy NumPy imports can avoid unrelated array utilities.
+- `torch_utils/device_funcs.py`: NumPy is used only for ndarray conversion branches. A custom loader can emit Torch tensors directly and avoid those branches.
+
+The active LogMel loss imports ESPnet's LogMel layer, which currently imports librosa. The earlier Torchaudio Slaney-filterbank parity work provides a candidate replacement; exact PyTorch/TorchAudio 2.11.0 parity tests remain required.
+
+### Pure-Python monotonic-alignment proof of concept
+
+The VITS maximum-path recurrence was re-expressed using Python lists and scalar arithmetic, without NumPy or Numba in the runtime implementation. It was checked against a NumPy reference implementation of the upstream recurrence:
+- 7,800 random combinations of frame/text lengths (1–39 frames, every valid text length) matched exactly.
+- A Torch wrapper was then tested on a batch of five examples with different valid lengths; every alignment matched the reference exactly, every frame received one token, and every token received at least one frame.
+- CPU timing in the existing analysis environment: approximately 2 ms for 200×40, 12 ms for 500×100, and 35 ms for 1000×150 per sample. These are local prototype timings, not a production benchmark.
+
+The wrapper moves alignment scores to CPU and returns the path to the original device/dtype, matching the broad behavior of the existing implementation. It has not been tested inside full VITS forward/backward, on CUDA, or on long-batch workloads. It is not committed to the repository.
+
+### Data path required to avoid NumPy/SciPy
+
+The generic ESPnet modules are not suitable for this narrow route without changes:
+- `train/preprocessor.py` imports NumPy, SciPy, SoundFile and librosa and implements many unrelated augmentation/array paths.
+- `train/collate_fn.py` imports NumPy, SciPy and SoundFile for general-purpose mixing/augmentation.
+- `train/dataset.py` imports NumPy and Omni-IO/Kaldi readers.
+
+Instead, use a small project-authored Dataset/collator that:
+1. reads only local PCM WAV using the standard-library WAV reader or the already scoped WAV-only adapter;
+2. normalizes samples to Torch tensors with explicit sample-rate/channel checks;
+3. reads text/transcript and speaker/language IDs from a simple manifest;
+4. performs padding, batching and random crop operations using Torch only;
+5. disables RIR, noise, codec, FLAC/OGG/MP3 and all external augmentation paths.
+
+The model-side mask helpers should accept Torch lengths/tensors only. Do not import the generic ESPnet Dataset, preprocessor or collate modules into this custom path.
+
+### Current assessment
+
+This is a stronger option than trying to clear generic ESPnet's full NumPy/SciPy dependency tree. A custom Torch-only data path plus the narrow model changes may leave a compact VITS core with PyTorch, TorchAudio, torch-complex and the already triaged MIT/Apache/BSD utilities. It does **not** solve PyTorch wheel/native-library licensing, the exact 2.11.0 typing shim, or training-data rights. It also increases maintenance burden because the custom harness must track upstream VITS semantics and tests.
+
+### Next gate
+
+1. Build a complete import graph for the exact VITS model files and every imported helper; check all transitive modules for hidden NumPy/SciPy/SoundFile/librosa/Numba imports.
+2. Write unit tests for the Torch-only maximum-path implementation, including empty/invalid lengths, masks, ties, CPU/CUDA and long sequences; compare against the upstream implementation.
+3. Test the `math.prod` and stable `math.log(math.expm1())` replacements against upstream values.
+4. Design a minimal WAV manifest + Torch Dataset/collator and test it with a tiny multi-speaker Hindi/English sample fixture with cleared rights.
+5. Only after PyTorch 2.11.0 typing shim, wheel SBOM and retained dependency licences pass, create an isolated environment and run an actual VITS forward/backward/optimizer smoke test.
+
+No package was installed, no environment created, no model trained/exported, no source patch committed, and no Android app code changed in this pass.
