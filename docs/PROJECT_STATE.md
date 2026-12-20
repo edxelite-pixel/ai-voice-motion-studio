@@ -308,3 +308,5 @@ The installed Android TTS provider and its voices are third-party components gov
 - Decision: do not install or train with the normal PyTorch/NumPy stack under the current policy. Research a narrowly maintained source-build/minimal-dependency route; if it cannot pass, reject this training stack without relaxing the user's licence rule.
 - No packages installed, no environment created, no app code changed, no APK build.
 - Detailed evidence and links: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
+
+- Follow-up pinned-source check: PyTorch v2.11.0 `torch/__init__.py` imports `typing_extensions` directly at module import. PSF-2.0 is therefore a confirmed runtime blocker for unmodified PyTorch, not just metadata. A clean-room replacement shim or patch would need a complete API/import audit and regression tests; none has been attempted.
