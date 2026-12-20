@@ -7,23 +7,26 @@ Android-first, offline Hindi + English text-to-speech studio. The application is
 - Native Android project structure and Compose Material 3 UI.
 - Hindi / English language selection.
 - Text editor, word and character counts, estimated speech duration.
-- Speaking-speed and pause controls.
+- Speaking-speed control.
 - TXT and DOCX text import using Android platform APIs.
-- SRT / WebVTT subtitle formatting core.
-- Speech generation remains disabled until the model, voice assets, runtime and their provenance pass the project's license audit.
+- WAV generation through an installed Android TTS provider.
+- Generated-audio playback and sharing.
+- SRT / WebVTT export. Current cue timing is approximate and is not guaranteed to be word-synchronized.
+- Speech uses the phone's installed voice provider. Offline availability and voice choices depend on the device.
+- No bundled neural TTS model or voice assets yet; model integration remains blocked pending a complete license/provenance review.
 
 ## Build
 
-The canonical build currently runs in GitHub Actions. Open **Actions → Android build → Run workflow** to build a debug APK. The workflow also runs Android Lint and uploads the APK as an artifact.
+The canonical build runs in GitHub Actions. Open **Actions → Android build → Run workflow** to build a debug APK. The workflow runs Android Lint and uploads the APK plus a resolved runtime dependency report.
 
 Toolchain pinned in the project:
-- Android Gradle Plugin 9.6.0
-- Gradle 9.9.3
-- Kotlin 2.5.0 (AGP built-in Kotlin)
+- Android Gradle Plugin 9.4.1
+- Gradle 9.8.1 (GitHub Actions)
+- Kotlin / Compose compiler plugin 2.5.0
 - Jetpack Compose BOM 2026.12.00
 - AndroidX Activity Compose 1.13.1
 - JDK 17
-- Android compile / target SDK 37; minimum SDK 26
+- Android compile SDK 37.2; target SDK 37; minimum SDK 26
 
 ## License policy
 
