@@ -9,30 +9,45 @@ The active project is the fresh native Android application in Kotlin + Jetpack C
 ## Current verified baseline
 
 - Repository: `edxelite-pixel/ai-voice-motion-studio`, branch `main`.
-- Last verified Android build before this state update: Build #39, commit `442021828fd1f2d73c4619b66fc4eabbc1c258d3`; Android Lint and debug APK build succeeded.
+- Build #40, commit `727b91b2349e5b56eb2efd624ffd73cade6669a8`, completed successfully in GitHub Actions.
 - App supports Hindi/English selection, text entry, text metrics, speed control, TXT/DOCX import, WAV generation through an installed Android TTS provider, saved-audio playback/share, and SRT/VTT export.
+- Installed voices can be enumerated by selected language, selected by the provider's actual voice name, and previewed. Language, speed and selected voice are persisted in app-private preferences.
 - App does not bundle a neural TTS model or voice pack. Offline availability and voice options depend on the installed Android TTS provider.
+- Android platform TTS is a temporary compatibility/testing option only. It is not the final bundled commercial voice foundation, and the app must not imply that provider voices are licensed or supplied by this project.
 - SRT/VTT cue timing is approximate in current real-world use and has been deferred. Do not spend more time changing subtitle timing until a reliable alignment strategy is selected.
 - Advanced pause sliders are currently UI-only and are not applied to Android provider synthesis.
-- No voice selection screen, voice preview, pronunciation dictionary, history, or batch generation is implemented in this native Android baseline yet.
+- Pronunciation dictionary, local history and batch generation are not implemented yet.
 - The Android app package ID is currently `com.edxelite.aivoicemotionstudio`.
 
 ## License and model gate
 
-The project policy remains MIT/Apache-2.0-only for shipped third-party code and assets, with clear provenance and redistribution rights. Do not add GPL/AGPL/LGPL, non-commercial, CC-BY-NC, unclear-provenance, or research-only components.
+The project policy remains MIT/Apache-2.0/BSD-only for shipped third-party code and assets, with clear provenance and redistribution rights. Do not add GPL/AGPL/LGPL, non-commercial, CC-BY-NC, unclear-provenance, or research-only components.
 
-The current license inventory is in `docs/LICENSE_AUDIT.md`. No reviewed Hindi + English neural TTS candidate has yet passed the complete model, voice, dataset, tokenizer/lexicon, phonemizer and Android-runtime audit. Do not bundle Kokoro or another candidate until the full chain is cleared. Android platform TTS is only a temporary provider-backed mode; it is not a bundled model.
+The current license inventory is in `docs/LICENSE_AUDIT.md`. No reviewed Hindi + English neural TTS candidate has yet passed the complete model, voice, dataset, tokenizer/lexicon, phonemizer and Android-runtime audit. Do not bundle Kokoro or another candidate until the full chain is cleared.
+
+The installed Android TTS provider and its voices are third-party components governed by their own terms. The Android TTS API does not grant rights to redistribute provider voices or establish that their use/output is cleared for every commercial purpose. Keep this provider mode temporary and do not present it as the project's own licensed voice pack.
+
+## Planned feature: My Voice (personal voice model)
+
+- Add a dedicated My Voice workflow so a user can create and use a personal voice model from recordings of their own voice.
+- Require the user to confirm that they own the voice or have explicit, documented permission from the voice owner before recording import/training. Do not support non-consensual voice cloning.
+- Provide recording/file import, audio quality checks (duration, clipping, noise and sample consistency), training progress, model preview, rename/delete, and local model storage.
+- Prefer on-device training and inference. If training proves too resource-intensive for supported phones, evaluate a clearly disclosed offline desktop preparation/import workflow; do not silently upload voice recordings or use paid/cloud APIs.
+- Before selecting any training stack, audit the training code, inference runtime, pretrained weights, voice/data assets, tokenizer/phonemizer/G2P/lexicons, transitive dependencies, dataset provenance, commercial-use terms, and redistribution/derivative-model rights.
+- The user's ownership of a recording does not override third-party software/model/data licences. Likewise, an Apache/MIT inference runtime does not clear model weights or training data.
+- Only ship third-party components/assets that pass the project's strict MIT/Apache-2.0/BSD policy and provenance review. Keep user-created recordings and trained voice models private to the user by default; export/share must be explicit.
+- Do not promise that a trained model is legally cleared for redistribution just because the user supplied the recordings. Distinguish personal use of a locally trained model from redistribution of the model.
 
 ## Next work, in order
 
-1. Improve the current Android provider mode safely: enumerate installed offline voices by selected language, let the user choose a voice by its actual provider name, and add voice preview. Do not infer male/female gender from voice names; show only provider metadata that Android exposes.
-2. Persist language, selected voice and speaking speed using Android app-private preferences.
-3. Make the app's user-facing generation states and error handling reliable; verify file save/play/share paths and lifecycle behavior.
-4. Add a real local history and batch workflow after the single-file flow is stable.
-5. Continue model research and licensing audit in parallel. Only after a model passes the strict license/provenance gate should it replace the temporary platform TTS provider.
+1. Keep the installed Android provider mode as a temporary compatibility/testing path; verify its user-facing generation feedback and file lifecycle.
+2. Research and shortlist personal voice training/cloning stacks for Android under the strict license gate before implementing the My Voice training pipeline.
+3. Research and shortlist a separately licensed bundled offline Hindi + English general TTS engine and voices; no candidate is approved until the full asset/runtime audit passes.
+4. Design the My Voice UI and data flow after the technical feasibility and licence audit; keep recording data local and consent-gated.
+5. Add a real local history and batch workflow after the single-file flow is stable.
 6. Revisit accurate subtitle alignment later; do not describe current SRT/VTT timing as exact.
 7. Before release: package ID decision, third-party notices/credits, dependency report review, crash diagnostics, tests, memory/battery profiling, and Play Store policy review.
-8. Plan photo + audio lip-sync as a separate module only after Module 1 is stable and every model/component license is cleared.
+8. Plan photo + audio lip-sync as a separate module only after Module 1 is stable and every model/component licence is cleared.
 
 ## Build discipline
 
