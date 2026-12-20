@@ -347,3 +347,65 @@ A direct read of the pinned PyTorch v2.11.0 `torch/__init__.py` confirms that it
 Pinned source inspected: https://raw.githubusercontent.com/pytorch/pytorch/v2.11.0/torch/__init__.py
 
 The source-level finding makes the PSF-2.0 mismatch a confirmed runtime blocker for the unmodified PyTorch 2.11.0 package. No shim or PyTorch patch has been attempted.
+
+
+## Reassessment: Python 3.13 compatibility shim and MIT FileLock pin — 2026-12-20
+
+This pass found a practical way to revisit two previously flagged PyTorch dependencies. It improves the conditional research route, but does not clear the full training stack.
+
+### Correction: FileLock does not have to be Unlicense
+
+The earlier note correctly identified FileLock 3.18.0 as Unlicense, but incorrectly treated that as a blocker for every possible PyTorch-compatible FileLock release. PyTorch 2.11.0's setup.py declares `filelock` without a version constraint. FileLock 4.0.9 is a later release whose pinned source `LICENSE` and `pyproject.toml` both state MIT; its project metadata requires Python >=3.10 and declares no runtime third-party dependencies.
+
+Static API compatibility check against PyTorch 2.11.0:
+- FileLock 4.0.9 exports `FileLock`, `BaseFileLock`, and `Timeout`, which cover the symbols used in the inspected PyTorch paths.
+- Its `BaseFileLock.__enter__` returns the lock object and `__exit__` has the context-manager signature expected by PyTorch's `torch.utils._filelock.FileLock` subclass.
+- Its `BaseFileLock` API is the base class used by the PyTorch Inductor cache modules inspected.
+
+**Candidate resolution:** pin FileLock 4.0.9 (MIT), not 3.18.0 (Unlicense), subject to exact PyPI artifact/hash and runtime regression verification. FileLock is no longer considered a fundamental licence blocker if this pin passes those checks.
+
+Pinned source evidence:
+- https://github.com/tox-dev/filelock/blob/4.0.9/LICENSE
+- https://github.com/tox-dev/filelock/blob/4.0.9/pyproject.toml
+- https://github.com/tox-dev/filelock/blob/4.0.9/src/filelock/__init__.py
+- https://github.com/tox-dev/filelock/blob/4.0.9/src/filelock/_api.py
+- https://github.com/pytorch/pytorch/blob/v2.11.0/setup.py
+- https://github.com/pytorch/pytorch/blob/v2.11.0/torch/utils/_filelock.py
+- https://github.com/pytorch/pytorch/blob/v2.11.0/torch/_inductor/runtime/caching/exceptions.py
+
+### Python 3.13 may remove the separate typing-extensions package from the selected runtime path
+
+The pinned PyTorch 2.11.0 source imports `deprecated`, `ParamSpec`, and `TypeIs` from `typing_extensions` at the top level. The same release's `torch/_utils_internal.py` uses `typing_extensions.deprecated` and `ParamSpec`. Its `torch/utils/_filelock.py` imports `Self`; Inductor cache code also uses `assert_never`, `override`, and `Self`.
+
+Python 3.13's standard library provides `typing.ParamSpec`, `typing.TypeIs`, `typing.Self`, `typing.assert_never`, and `typing.override`; Python 3.13's `warnings.deprecated` supports the same `category` and `stacklevel` arguments used in the inspected PyTorch source. `Buffer`, used by the TorchDynamo polyfill path in the installed comparison version, is available from `collections.abc`.
+
+A no-install proof-of-concept was run in the pre-existing container environment:
+- Python 3.13.5
+- PyTorch 2.10.0+cpu and TorchAudio 2.10.0+cpu (not the pinned 2.11.0 release)
+- An ephemeral in-memory compatibility module mapped standard-library typing names and `warnings.deprecated`; it did not copy or import the PSF-licensed `typing_extensions` implementation.
+- FileLock imports were deliberately blocked during the test.
+- With `TORCHDYNAMO_DISABLE=1`, a small neural network completed forward pass, backward pass, and an AdamW optimizer step; TorchAudio also generated a MelSpectrogram.
+- Result: pass for this narrow PyTorch 2.10 CPU smoke test.
+
+The environment variable is an upstream-supported TorchDynamo disable switch; this experiment deliberately uses eager training and gives up `torch.compile` acceleration. This is suitable for a first VITS feasibility test if the exact 2.11.0 path behaves the same.
+
+**Limits:** this does not yet prove PyTorch 2.11.0 works with the shim, that every ESPnet VITS import path needs no additional typing-extensions symbols, or that full training/export works. A maintained first-party shim/patch must be source-audited and tested against the exact pinned 2.11.0 release before any environment is approved. Do not bundle the PSF-licensed third-party package as a fallback.
+
+Python documentation:
+- https://docs.python.org/3.13/library/typing.html
+- https://docs.python.org/3.13/library/warnings.html
+- https://docs.python.org/3.13/library/collections.abc.html
+- PyTorch Dynamo disable implementation / environment behaviour: https://github.com/pytorch/pytorch/blob/v2.11.0/torch/_dynamo/eval_frame.py
+
+### Revised dependency decision
+
+- `filelock`: conditional pass using exact FileLock 4.0.9 MIT pin; 3.18.0 remains excluded.
+- `typing-extensions`: potential removal from the selected Python 3.13 training environment via a project-authored compatibility shim/patch; not yet approved.
+- `TORCHDYNAMO_DISABLE=1`: candidate training setting to avoid compiler-only import paths during the first VITS experiment; benchmark eager training and confirm no recipe code enables compile separately.
+- `numpy` / `scipy` native wheel licensing remains unresolved and may still block the stack. No approval to install or train.
+- PyTorch/TorchAudio binary wheel SBOM and the complete exact VITS import closure remain mandatory.
+
+### Work performed
+
+- Ran a no-install Python 3.13.5 smoke test using the existing PyTorch/TorchAudio 2.10 CPU environment; forward/backward, AdamW step and MelSpectrogram passed with the temporary stdlib shim, FileLock blocked and TorchDynamo disabled.
+- No packages installed, no environment created, no source patch or compatibility shim committed, no training run performed, no Android app changes, and no APK build.
