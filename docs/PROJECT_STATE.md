@@ -270,3 +270,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - ESPnet's PyPI 202612.post1 provenance points to commit `15aec4e0a7f64609f16198e93c31345346e4c06c`; dependency metadata was compared against the earlier static-audit pin and matched in the reviewed sections. Use the attested release commit as the canonical pin for future import/SBOM work.
 - No packages installed, no environment created, no model trained/exported, no Android code changed, and no APK build.
 - Next gate: prove a minimal ESPnet2 VITS import closure, determine whether librosa/tqdm/model-zoo and unnecessary training extras can be omitted, then complete the exact dependency SBOM before any install.
+
+
+### ESPnet VITS import-path narrowing — 2026-12-20
+
+- Further pinned source search found no `tqdm` imports under ESPnet2 training, tasks or GAN-TTS modules; current hits are in enhancement inference and Lightning training. The Model Zoo import is lazy in the pretrained-download helper. Both may be omitted from a VITS-only random-initialization subset, pending a real import trace.
+- VITS' active LogMel implementation is the confirmed librosa dependency. Other librosa references found are in optional augmentation paths. A local eight-case Torchaudio-vs-librosa mel-filterbank comparison showed max coefficient difference no greater than 1.25e-7 across tested rates/FFT/mel settings; environment was PyTorch/torchaudio 2.10.0 CPU, not the intended ESPnet-supported versions.
+- Preferred next route is a narrowly maintained ESPnet2 VITS subset: replace the LogMel filterbank builder with Torchaudio and prove parity, omit unused Model Zoo/tqdm/optional training extras, then complete SBOM and import trace. No subset has been created and no dependency installation is authorised yet.
+- Details: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`. No Android code or APK changed.
