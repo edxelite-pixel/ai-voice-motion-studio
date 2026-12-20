@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -129,6 +130,13 @@ private fun StudioHome() {
     var pendingAudioDescriptor by remember { mutableStateOf<ParcelFileDescriptor?>(null) }
     var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsStatus by remember { mutableStateOf("Phone ka text-to-speech engine start ho raha hai...") }
+    var batchVoices by remember { mutableStateOf(emptyList<Voice>()) }
+    var batchQueue by remember { mutableStateOf(emptyList<BatchSpeechItem>()) }
+    var batchIndex by remember { mutableIntStateOf(0) }
+    var batchCompleted by remember { mutableIntStateOf(0) }
+    var batchRunning by remember { mutableStateOf(false) }
+    var batchFileStamp by remember { mutableStateOf("") }
+    var pendingAudioLanguage by remember { mutableStateOf(language) }
 
     val tts = remember(context) {
         TextToSpeech(context.applicationContext) { result ->
@@ -141,6 +149,118 @@ private fun StudioHome() {
             }
         }
     }
+
+
+    val startNextBatchItem: () -> Unit = {
+        if (!batchRunning) {
+            Unit
+        } else if (batchIndex >= batchQueue.size) {
+            batchRunning = false
+            generating = false
+            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+            tts.setSpeechRate(speed)
+            ttsStatus = "Batch complete: $batchCompleted audio files save hui."
+        } else {
+            val item = batchQueue[batchIndex]
+            val voice = tts.voices.orEmpty().firstOrNull {
+                it.name == item.voiceName && !it.isNetworkConnectionRequired
+            }
+            if (voice == null) {
+                batchRunning = false
+                generating = false
+                tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                tts.setSpeechRate(speed)
+                ttsStatus = "Batch ${batchIndex + 1} ke liye selected offline voice ab available nahi hai."
+            } else {
+                val safeVoiceName = voice.name.replace(Regex("[^A-Za-z0-9_-]"), "_").take(24)
+                val fileName = "AI_Voice_Studio_Batch_${batchFileStamp}_${(batchIndex + 1).toString().padStart(2, '0')}_$safeVoiceName.wav"
+                var outputUri: Uri? = null
+                var outputFile: File? = null
+                var outputDescriptor: ParcelFileDescriptor? = null
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                            put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/AI Voice Motion Studio")
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
+                        }
+                        outputUri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                            ?: throw IllegalStateException("Phone storage mein batch audio file create nahi ho payi.")
+                        outputDescriptor = context.contentResolver.openFileDescriptor(outputUri, "w")
+                            ?: throw IllegalStateException("Batch audio file write ke liye open nahi hui.")
+                    } else {
+                        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "AI Voice Motion Studio")
+                        if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("Audio folder create nahi ho paya.")
+                        outputFile = File(folder, fileName)
+                    }
+                    tts.stop()
+                    tts.voice = voice
+                    tts.setSpeechRate(speed)
+                    pendingAudioUri = outputUri
+                    pendingAudioFile = outputFile
+                    pendingAudioName = fileName
+                    pendingAudioDescriptor = outputDescriptor
+                    pendingSpeechText = item.text
+                    pendingAudioLanguage = when (voice.locale.language) {
+                        "hi" -> "Hindi"
+                        "en" -> "English"
+                        else -> voice.locale.getDisplayLanguage(Locale.ENGLISH)
+                    }
+                    synchronized(speechRanges) { speechRanges.clear() }
+                    speechSampleRate.set(0)
+                    generatedAudioUri = null
+                    generatedAudioFile = null
+                    generatedAudioName = null
+                    subtitleCues = emptyList()
+                    generating = true
+                    ttsStatus = "Batch ${batchIndex + 1}/${batchQueue.size}: ${voice.name} voice se audio ban rahi hai..."
+                    val utteranceId = "batch-file-" + System.currentTimeMillis().toString()
+                    val result = if (outputDescriptor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        tts.synthesizeToFile(item.text, Bundle(), outputDescriptor!!, utteranceId)
+                    } else {
+                        tts.synthesizeToFile(item.text, Bundle(), outputFile!!, utteranceId)
+                    }
+                    if (result != TextToSpeech.SUCCESS) {
+                        runCatching { outputDescriptor?.close() }
+                        outputUri?.let { context.contentResolver.delete(it, null, null) }
+                        outputFile?.delete()
+                        pendingAudioUri = null
+                        pendingAudioFile = null
+                        pendingAudioName = null
+                        pendingAudioDescriptor = null
+                        pendingSpeechText = ""
+                        generating = false
+                        if (batchRunning) {
+                            batchRunning = false
+                            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                            tts.setSpeechRate(speed)
+                            ttsStatus = "Batch ${batchIndex + 1} par speech error aaya; baaki files nahi banayi gayi."
+                        }
+                        batchRunning = false
+                        tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                        tts.setSpeechRate(speed)
+                        ttsStatus = "Batch ${batchIndex + 1} par TTS error aaya; baaki audio nahi banayi gayi."
+                    }
+                } catch (error: Exception) {
+                    runCatching { outputDescriptor?.close() }
+                    outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                    outputFile?.delete()
+                    pendingAudioUri = null
+                    pendingAudioFile = null
+                    pendingAudioName = null
+                    pendingAudioDescriptor = null
+                    pendingSpeechText = ""
+                    generating = false
+                    batchRunning = false
+                    tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                    tts.setSpeechRate(speed)
+                    ttsStatus = error.message ?: "Batch audio file create nahi ho payi."
+                }
+            }
+        }
+    }
+    val latestStartNextBatchItem = rememberUpdatedState(startNextBatchItem)
 
     DisposableEffect(tts) {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -212,7 +332,14 @@ private fun StudioHome() {
                             pendingSpeechText = ""
                             generating = false
                             subtitleCues = emptyList()
-                            ttsStatus = "Audio bani, lekin phone mein save/publish nahi ho payi. Dobara try karo."
+                            if (batchRunning) {
+                                batchRunning = false
+                                tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                                tts.setSpeechRate(speed)
+                                ttsStatus = "Batch ${batchIndex + 1} ki audio save nahi ho payi; batch rok di gayi."
+                            } else {
+                                ttsStatus = "Audio bani, lekin phone mein save/publish nahi ho payi. Dobara try karo."
+                            }
                             return@post
                         }
                         generatedAudioName = pendingAudioName ?: pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
@@ -223,7 +350,7 @@ private fun StudioHome() {
                                 uri = generatedAudioUri?.toString(),
                                 filePath = generatedAudioFile?.absolutePath,
                                 createdAt = System.currentTimeMillis(),
-                                language = language,
+                                language = pendingAudioLanguage,
                                 wordCount = TextMetrics.wordCount(pendingSpeechText)
                             )
                         )
@@ -248,7 +375,26 @@ private fun StudioHome() {
                         pendingAudioName = null
                         pendingSpeechText = ""
                         generating = false
-                        ttsStatus = "Audio file save ho gayi: " + (generatedAudioName ?: "audio.wav")
+                        if (batchRunning) {
+                            batchRunning = false
+                            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                            tts.setSpeechRate(speed)
+                            ttsStatus = "Batch ${batchIndex + 1} par speech error aaya; baaki files nahi banayi gayi."
+                        }
+                        if (batchRunning) {
+                            batchCompleted += 1
+                            batchIndex += 1
+                            if (batchIndex < batchQueue.size) {
+                                mainHandler.post { latestStartNextBatchItem.value.invoke() }
+                            } else {
+                                batchRunning = false
+                                tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                                tts.setSpeechRate(speed)
+                                ttsStatus = "Batch complete: $batchCompleted/${batchQueue.size} alag WAV files save hui."
+                            }
+                        } else {
+                            ttsStatus = "Audio file save ho gayi: " + (generatedAudioName ?: "audio.wav")
+                        }
                     }
                 }
             }
@@ -322,6 +468,14 @@ private fun StudioHome() {
                 selectedVoiceName = ""
                 ttsStatus = "Is language ki offline voice phone mein installed nahi hai. Android Settings mein Text-to-speech voice download karo."
             }
+        }
+    }
+
+    LaunchedEffect(ttsInitialized) {
+        if (ttsInitialized) {
+            batchVoices = tts.voices.orEmpty()
+                .filter { !it.isNetworkConnectionRequired }
+                .sortedWith(compareBy<Voice> { it.locale.language }.thenBy { it.name.lowercase(Locale.ROOT) })
         }
     }
 
@@ -568,6 +722,7 @@ private fun StudioHome() {
                         val fileName = "AI_Voice_Studio_$stamp.wav"
                         val speechText = text.trim()
                         pendingSpeechText = speechText
+                        pendingAudioLanguage = language
                         tts.stop()
                         generatedAudioUri = null
                         generatedAudioFile = null
@@ -656,6 +811,27 @@ private fun StudioHome() {
                     Text("Stop")
                 }
             }
+            BatchGenerationCard(
+                availableVoices = batchVoices,
+                initialVoiceName = selectedVoiceName,
+                enabled = ttsReady && !speaking && !generating,
+                running = batchRunning,
+                completed = batchCompleted,
+                total = batchQueue.size,
+                onStartBatch = { items ->
+                    batchQueue = items
+                    batchIndex = 0
+                    batchCompleted = 0
+                    batchFileStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                    batchRunning = true
+                    generatedAudioUri = null
+                    generatedAudioFile = null
+                    generatedAudioName = null
+                    subtitleCues = emptyList()
+                    startNextBatchItem()
+                }
+            )
+
             if (audioHistory.isNotEmpty()) {
                 Card {
                     Column(
