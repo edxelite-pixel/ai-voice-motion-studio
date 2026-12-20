@@ -119,6 +119,7 @@ private fun StudioHome() {
     var pendingAudioUri by remember { mutableStateOf<Uri?>(null) }
     var pendingAudioFile by remember { mutableStateOf<File?>(null) }
     var pendingAudioName by remember { mutableStateOf<String?>(null) }
+    var pendingSpeechText by remember { mutableStateOf("") }
     var pendingAudioDescriptor by remember { mutableStateOf<ParcelFileDescriptor?>(null) }
     var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsStatus by remember { mutableStateOf("Phone ka text-to-speech engine start ho raha hai...") }
@@ -180,16 +181,16 @@ private fun StudioHome() {
                         generatedAudioName = pendingAudioName ?: pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
                         val audioDuration = readAudioDurationMs(context, generatedAudioUri, generatedAudioFile)
                             .takeIf { it > 0L }
-                            ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(text), speed) * 1000L).coerceAtLeast(1000L)
+                            ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(pendingSpeechText), speed) * 1000L).coerceAtLeast(1000L)
                         val capturedRanges = synchronized(speechRanges) { speechRanges.toList() }
                         val sampleRate = speechSampleRate.get()
                         subtitleCues = runCatching {
                             if (capturedRanges.isNotEmpty() && sampleRate > 0) {
                                 SubtitleGenerator.generateFromRanges(
-                                    text.trim(), audioDuration, sampleRate, capturedRanges
+                                    pendingSpeechText.trim(), audioDuration, sampleRate, capturedRanges
                                 )
                             } else {
-                                SubtitleGenerator.generate(text, audioDuration)
+                                SubtitleGenerator.generate(pendingSpeechText.trim(), audioDuration)
                             }
                         }.getOrElse {
                             SubtitleGenerator.generate(text, audioDuration)
@@ -197,6 +198,7 @@ private fun StudioHome() {
                         pendingAudioUri = null
                         pendingAudioFile = null
                         pendingAudioName = null
+                        pendingSpeechText = ""
                         generating = false
                         ttsStatus = "Audio file save ho gayi: " + (generatedAudioName ?: "audio.wav")
                     }
@@ -216,6 +218,7 @@ private fun StudioHome() {
                         pendingAudioUri = null
                         pendingAudioFile = null
                         pendingAudioName = null
+                        pendingSpeechText = ""
                         generating = false
                     }
                 }
@@ -233,6 +236,7 @@ private fun StudioHome() {
                         pendingAudioUri = null
                         pendingAudioFile = null
                         pendingAudioName = null
+                        pendingSpeechText = ""
                         generating = false
                     }
                 }
@@ -367,11 +371,13 @@ private fun StudioHome() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = language == "Hindi",
+                            enabled = !generating && !speaking,
                             onClick = { language = "Hindi" },
                             label = { Text("हिन्दी") }
                         )
                         FilterChip(
                             selected = language == "English",
+                            enabled = !generating && !speaking,
                             onClick = { language = "English" },
                             label = { Text("English") }
                         )
@@ -445,6 +451,7 @@ private fun StudioHome() {
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
+                        enabled = !generating,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 7,
                         placeholder = { Text("Yahan apna text likho ya paste karo...") }
@@ -485,7 +492,7 @@ private fun StudioHome() {
                         Text("Speaking speed")
                         Text("%.2f×".format(speed))
                     }
-                    Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.7f..1.3f)
+                    Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.7f..1.3f, enabled = !generating)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Advanced pause settings")
                         Switch(checked = advanced, onCheckedChange = { advanced = it })
@@ -511,6 +518,8 @@ private fun StudioHome() {
                     onClick = {
                         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                         val fileName = "AI_Voice_Studio_$stamp.wav"
+                        val speechText = text.trim()
+                        pendingSpeechText = speechText
                         tts.stop()
                         generatedAudioUri = null
                         generatedAudioFile = null
@@ -547,9 +556,9 @@ private fun StudioHome() {
                             val utteranceId = "file-" + System.currentTimeMillis().toString()
                             val result = when {
                                 outputDescriptor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                                    tts.synthesizeToFile(text.trim(), Bundle(), outputDescriptor!!, utteranceId)
+                                    tts.synthesizeToFile(speechText, Bundle(), outputDescriptor!!, utteranceId)
                                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                                    tts.synthesizeToFile(text.trim(), Bundle(), outputFile!!, utteranceId)
+                                    tts.synthesizeToFile(speechText, Bundle(), outputFile!!, utteranceId)
                                 else ->
                                     tts.synthesizeToFile(
                                         text.trim(),
@@ -567,6 +576,7 @@ private fun StudioHome() {
                                 pendingAudioFile = null
                                 pendingAudioName = null
                                 pendingAudioDescriptor = null
+                                pendingSpeechText = ""
                                 ttsStatus = "TTS provider audio file generate nahi kar paya."
                             }
                         } catch (error: Exception) {
@@ -578,6 +588,7 @@ private fun StudioHome() {
                             pendingAudioFile = null
                             pendingAudioName = null
                             pendingAudioDescriptor = null
+                            pendingSpeechText = ""
                             ttsStatus = error.message ?: "Audio file create nahi ho payi."
                         }
                     },
