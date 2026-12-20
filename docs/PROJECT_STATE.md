@@ -251,3 +251,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - Exporter remains unresolved: eager ASR/TTS imports plus broad registry; package setup declares G2P/jamo/frontend even though char path may not use them. Need source-level licence/import closure before disposable environment.
 - `espnet-tts-frontend` 0.0.4 PyPI now has Apache classifier and publish provenance, but reviewed GitHub tree still lacks standalone LICENSE; preferred path is omit it if possible.
 - No dependency install, training, vendoring, Android code change or APK build.
+
+
+### ESPnet dependency baseline — 2026-12-20
+
+- Pinned ESPnet `pyproject.toml` direct runtime dependencies and `[train]` extra have been enumerated in `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
+- ESPnet uses a supported Torch set (2.11.0 / 2.13.0 / 2.14.0) and Torchaudio 2.11.0; it replaced redistribution-restricted `kaldiio` with `omniio`. Exact resolved package hashes/licences/transitives still need SBOM verification.
+- Hydra MIT and OmegaConf BSD-3-Clause fit the allowed licence families; this does not clear the full dependency closure.
+- Recipe shape: VITS + char tokens + no cleaner/G2P + no pitch/energy. Candidate package set is core + trimmed `[train]`, not `[all]`/`[tts]`.
+- No environment install, model training, vendoring, Android change or APK build. Next gate is pinned lock + SBOM + unresolved licence review before any environment is created.
