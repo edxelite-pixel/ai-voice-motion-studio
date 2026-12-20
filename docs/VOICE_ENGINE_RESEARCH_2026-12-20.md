@@ -281,3 +281,12 @@ References:
 - This closes the earlier question of whether ESPnet-ONNX has a VITS exporter at all. It does **not** prove that our future Hindi/English model exports cleanly, that its graph uses only Android-supported operators, or that inference meets target-phone memory/latency/thermal limits.
 - Exact upstream exporter snapshot inspected: `espnet/espnet_onnx` commit `3c2cb0dafd885746073831ef4dd97d13aa8d61e1` (README identifies MIT; repository reports PyPI version 0.2.1).
 - References: https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/README.md ; https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/export_tts.py ; https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/tts_models/vits.py ; https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/docs/TTSModelDetail.md
+
+
+## Exporter installation dependency warning
+
+The VITS exporter itself has an MIT licence and an explicit VITS adapter, but its inspected `setup.py` (commit `3c2cb0dafd885746073831ef4dd97d13aa8d61e1`) declares mandatory install requirements including `g2p-en`, `jamo`, and `espnet_tts_frontend`, even though the selected character-token export path does not need those G2P packages at runtime. It also pins `typeguard==2.13.0`. The README badge says 0.2.1 while that source's setup.py declares 0.2.2; pin the source commit and do not rely on the badge.
+
+The PyPI 0.0.4 metadata for `espnet-tts-frontend` now advertises Apache-2.0 and has a PyPI publishing attestation, but the corresponding GitHub source snapshot has no LICENSE file. A June 2026 upstream discussion also recorded the missing licence; a package classifier alone does not settle the rights of the bundled cleaner code and its upstream-derived components. Since the char-token route does not need this frontend at runtime, do not install it merely to satisfy exporter package metadata. Prefer a controlled `--no-deps` exporter install or a narrowly vendored MIT exporter subset only after the actual import trace proves the exact requirements; preserve notices and audit all selected modules.
+
+References: https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/setup.py ; https://github.com/espnet/espnet_tts_frontend/tree/ad36ee0f6c9772a7ddf1da54bb5711e5c7ed6ecf ; https://github.com/espnet/espnet/discussions/6478 ; https://pypi.org/project/espnet-tts-frontend/
