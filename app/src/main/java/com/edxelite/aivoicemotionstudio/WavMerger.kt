@@ -196,11 +196,9 @@ object WavMerger {
                     "data" -> {
                         dataOffset = consumed
                         dataSize = chunkSize
-                        skipFully(input, chunkSize)
-                        consumed += chunkSize
-                        if (chunkSize % 2L == 1L) {
-                            skipFully(input, 1L)
-                            consumed++
+                        if (format == null) {
+                            skipFully(input, chunkSize + (chunkSize % 2L))
+                            consumed += chunkSize + (chunkSize % 2L)
                         }
                     }
                     else -> {
