@@ -46,6 +46,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.edxelite.aivoicemotionstudio.history.AudioHistory
+import com.edxelite.aivoicemotionstudio.history.AudioHistoryEntry
 import com.edxelite.aivoicemotionstudio.tts.TextImport
 import com.edxelite.aivoicemotionstudio.tts.TextMetrics
 import com.edxelite.aivoicemotionstudio.subtitles.SpeechRange
@@ -112,6 +115,8 @@ private fun StudioHome() {
     var generatedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var generatedAudioFile by remember { mutableStateOf<File?>(null) }
     var generatedAudioName by remember { mutableStateOf<String?>(null) }
+    val audioHistoryStore = remember(context) { AudioHistory(context) }
+    var audioHistory by remember { mutableStateOf(audioHistoryStore.load()) }
     var subtitleCues by remember { mutableStateOf(emptyList<SubtitleCue>()) }
     var subtitleFormat by rememberSaveable { mutableStateOf(SubtitleFormat.SRT) }
     val speechRanges = remember { mutableListOf<SpeechRange>() }
@@ -210,6 +215,17 @@ private fun StudioHome() {
                             return@post
                         }
                         generatedAudioName = pendingAudioName ?: pendingAudioFile?.name ?: "AI Voice Studio audio.wav"
+                        audioHistory = audioHistoryStore.add(
+                            AudioHistoryEntry(
+                                id = System.currentTimeMillis(),
+                                title = generatedAudioName ?: "AI Voice Studio audio.wav",
+                                uri = generatedAudioUri?.toString(),
+                                filePath = generatedAudioFile?.absolutePath,
+                                createdAt = System.currentTimeMillis(),
+                                language = language,
+                                wordCount = TextMetrics.wordCount(pendingSpeechText)
+                            )
+                        )
                         val audioDuration = readAudioDurationMs(context, generatedAudioUri, generatedAudioFile)
                             .takeIf { it > 0L }
                             ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(pendingSpeechText), speed) * 1000L).coerceAtLeast(1000L)
@@ -639,6 +655,58 @@ private fun StudioHome() {
                     Text("Stop")
                 }
             }
+            if (audioHistory.isNotEmpty()) {
+                Card {
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Recent audio", style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = {
+                                audioHistoryStore.clear()
+                                audioHistory = emptyList()
+                            }) { Text("Clear history") }
+                        }
+                        audioHistory.take(10).forEach { entry ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        entry.language + " • " + entry.wordCount + " words • " +
+                                            SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
+                                                .format(Date(entry.createdAt)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                OutlinedButton(onClick = {
+                                    val file = entry.filePath?.let(::File)
+                                    if (entry.uri != null || file?.exists() == true) {
+                                        generatedAudioUri = entry.uri?.let(Uri::parse)
+                                        generatedAudioFile = file
+                                        generatedAudioName = entry.title
+                                        ttsStatus = "History se audio select ho gayi."
+                                    } else {
+                                        audioHistory = audioHistoryStore.remove(entry.id)
+                                        ttsStatus = "Audio file nahi mili; history entry hata di."
+                                    }
+                                }) { Text("Open") }
+                                OutlinedButton(onClick = {
+                                    audioHistory = audioHistoryStore.remove(entry.id)
+                                }) { Text("Remove") }
+                            }
+                        }
+                    }
+                }
+            }
+
             generatedAudioName?.let { name ->
                 Card {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
