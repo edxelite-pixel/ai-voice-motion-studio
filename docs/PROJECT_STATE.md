@@ -194,3 +194,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - Verified ONNX Runtime's official Android Java/C++ package, Android NDK/AAR build path, CPU/NNAPI/XNNPACK options, and R8 keep-rule requirement. These are platform capabilities, not a TTS device benchmark.
 - Recorded the exact remaining blockers in `docs/VOICE_ENGINE_RESEARCH_2026-12-20.md`: minimal dependency/licence closure, GPL Hindi frontend avoidance, custom Hindi/English frontend quality, vocoder graph compatibility, and real-device memory/latency/thermal/audio tests.
 - Decision unchanged: no app runtime dependency or neural model integration. Continue with an isolated clean-room experiment only after the minimal training/export dependency closure is audited.
+
+
+- Follow-up: ESPnet-ONNX's own MIT notice and its trained-TTS-to-ONNX export API were verified. Current ESPnet packaging separates `train` and `tts` extras and requires Python 3.12–3.13; exact pinned dependency/SBOM review is still pending. Details and official references are in the research report. Do not install the broad `all` extra or add exporter packages to Android.
