@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edxelite.aivoicemotionstudio.history.AudioHistory
@@ -680,7 +681,7 @@ private fun StudioHome() {
                                     Text(entry.title, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         entry.language + " • " + entry.wordCount + " words • " +
-                                            SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
+                                            SimpleDateFormat("dd MMM, HH:mm", LocalLocale.current.platformLocale)
                                                 .format(Date(entry.createdAt)),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
