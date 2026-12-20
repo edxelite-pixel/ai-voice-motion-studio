@@ -3,6 +3,7 @@ package com.edxelite.aivoicemotionstudio
 import android.content.Context
 import android.net.Uri
 import java.io.BufferedInputStream
+import java.io.DataInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -17,7 +18,7 @@ data class BatchAudioPart(
 object WavMerger {
     private const val HEADER_SIZE = 44L
     private const val SILENCE_BETWEEN_SEGMENTS_MS = 250L
-    private const val COPY_BUFFER_SIZE = 32 * 1024
+    private const val FRAMES_PER_CHUNK = 8192
 
     private data class WavInfo(
         val dataOffset: Long,
@@ -25,14 +26,13 @@ object WavMerger {
         val audioFormat: Int,
         val channels: Int,
         val sampleRate: Long,
-        val byteRate: Long,
         val blockAlign: Int,
         val bitsPerSample: Int
     )
 
     fun merge(context: Context, parts: List<BatchAudioPart>, output: File) {
         require(parts.size >= 2) { "Merge ke liye kam se kam 2 audio files chahiye." }
-        val sources = parts.map { part ->
+        val sources: List<() -> InputStream> = parts.map { part ->
             {
                 when {
                     part.file != null -> FileInputStream(part.file)
@@ -42,58 +42,119 @@ object WavMerger {
                 }
             }
         }
-        val infos = sources.mapIndexed { index, open ->
-            inspect(open, parts[index].name)
-        }
-        val first = infos.first()
-        require(first.audioFormat == 1 && first.bitsPerSample == 16) {
-            "Selected voice provider ka WAV PCM 16-bit format mein nahi hai; merge nahi ho sakta."
-        }
+        val infos = sources.mapIndexed { index, open -> inspect(open, parts[index].name) }
+        val targetSampleRate = infos.first().sampleRate
+        require(targetSampleRate in 8000L..192000L) { "Audio ka sample rate supported nahi hai." }
         infos.forEachIndexed { index, info ->
-            require(
-                info.audioFormat == first.audioFormat &&
-                    info.channels == first.channels &&
-                    info.sampleRate == first.sampleRate &&
-                    info.bitsPerSample == first.bitsPerSample &&
-                    info.blockAlign == first.blockAlign
+            require(info.audioFormat == 1 && info.bitsPerSample == 16 &&
+                info.channels in 1..2 &&
+                info.blockAlign == info.channels * 2 &&
+                info.sampleRate in 8000L..192000L
             ) {
-                "Audio segment ${index + 1} ka sample format baaki files se alag hai. Isliye safe merge nahi ho paya."
+                "Audio segment ${index + 1} ka WAV PCM 16-bit format supported nahi hai."
             }
             require(info.dataSize % info.blockAlign == 0L) {
                 "Audio segment ${index + 1} ka WAV data incomplete hai."
             }
         }
 
-        val silenceBytes = (first.sampleRate * first.blockAlign * SILENCE_BETWEEN_SEGMENTS_MS / 1000L)
-            .let { it - (it % first.blockAlign) }
-        val totalDataSize = infos.sumOf { it.dataSize } + silenceBytes * (infos.size - 1)
-        require(totalDataSize <= 0xFFFFFFFFL - HEADER_SIZE) { "Merged story file bahut badi hai." }
         output.parentFile?.mkdirs()
         RandomAccessFile(output, "rw").use { target ->
             target.setLength(0L)
             target.write(ByteArray(HEADER_SIZE.toInt()))
-            val buffer = ByteArray(COPY_BUFFER_SIZE)
+            var totalDataSize = 0L
+            val silenceBytes = targetSampleRate * 2L * SILENCE_BETWEEN_SEGMENTS_MS / 1000L
             infos.forEachIndexed { index, info ->
-                sources[index]().use { raw ->
-                    BufferedInputStream(raw).use { input ->
-                        skipFully(input, info.dataOffset)
-                        var remaining = info.dataSize
-                        while (remaining > 0L) {
-                            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                            if (read < 0) throw IllegalStateException("Audio segment ${index + 1} beech mein truncate ho gayi.")
-                            target.write(buffer, 0, read)
-                            remaining -= read
-                        }
-                    }
+                val convertedBytes = convertToMono(
+                    sources[index], info, targetSampleRate, target
+                )
+                totalDataSize += convertedBytes
+                if (index < infos.lastIndex) {
+                    writeSilence(target, silenceBytes)
+                    totalDataSize += silenceBytes
                 }
-                if (index < infos.lastIndex) writeSilence(target, silenceBytes, buffer)
+                require(totalDataSize <= 0xFFFFFFFFL - HEADER_SIZE) {
+                    "Merged story file bahut badi hai."
+                }
             }
             target.seek(0L)
-            target.write(createHeader(first, totalDataSize))
+            target.write(createHeader(targetSampleRate, totalDataSize))
             target.fd.sync()
         }
-        require(output.exists() && output.length() == HEADER_SIZE + totalDataSize) {
+        require(output.exists() && output.length() >= HEADER_SIZE) {
             "Merged story file verify nahi ho payi."
+        }
+    }
+
+    private fun convertToMono(
+        open: () -> InputStream,
+        info: WavInfo,
+        targetSampleRate: Long,
+        target: RandomAccessFile
+    ): Long {
+        val input = DataInputStream(BufferedInputStream(open()))
+        input.use { stream ->
+            skipFully(stream, info.dataOffset)
+            val frameCount = info.dataSize / info.blockAlign
+            val framesPerChunk = maxOf(1, FRAMES_PER_CHUNK / info.blockAlign)
+            val bytes = ByteArray(framesPerChunk * info.blockAlign)
+            val writer = PcmWriter(target)
+            val ratio = info.sampleRate.toDouble() / targetSampleRate.toDouble()
+            var frameIndex = 0L
+            var previousSample = 0
+            var nextOutputPosition = 0.0
+
+            while (frameIndex < frameCount) {
+                val frames = minOf(framesPerChunk.toLong(), frameCount - frameIndex).toInt()
+                val byteCount = frames * info.blockAlign
+                stream.readFully(bytes, 0, byteCount)
+                for (frame in 0 until frames) {
+                    val offset = frame * info.blockAlign
+                    val left = signed16(bytes, offset)
+                    val mono = if (info.channels == 2) {
+                        (left + signed16(bytes, offset + 2)) / 2
+                    } else {
+                        left
+                    }
+                    if (frameIndex == 0L) {
+                        writer.write(mono)
+                        nextOutputPosition = ratio
+                    } else {
+                        while (nextOutputPosition <= frameIndex.toDouble()) {
+                            val fraction = (nextOutputPosition - (frameIndex - 1).toDouble()).coerceIn(0.0, 1.0)
+                            val interpolated = (previousSample + (mono - previousSample) * fraction).toInt()
+                            writer.write(interpolated)
+                            nextOutputPosition += ratio
+                        }
+                    }
+                    previousSample = mono
+                    frameIndex++
+                }
+            }
+            writer.flush()
+            return writer.bytesWritten
+        }
+    }
+
+    private class PcmWriter(private val output: RandomAccessFile) {
+        private val buffer = ByteArray(16 * 1024)
+        private var used = 0
+        var bytesWritten = 0L
+            private set
+
+        fun write(sample: Int) {
+            val value = sample.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            buffer[used++] = value.toByte()
+            buffer[used++] = (value shr 8).toByte()
+            bytesWritten += 2
+            if (used >= buffer.size - 2) flush()
+        }
+
+        fun flush() {
+            if (used > 0) {
+                output.write(buffer, 0, used)
+                used = 0
+            }
         }
     }
 
@@ -118,10 +179,9 @@ object WavMerger {
                         require(chunkSize >= 16L) { "$name ka WAV format header invalid hai." }
                         val fmt = readExact(input, 16)
                         consumed += 16
-                        val audioFormat = uint16(fmt, 0)
+                        val parsedFormat = uint16(fmt, 0)
                         val channels = uint16(fmt, 2)
                         val sampleRate = uint32(fmt, 4)
-                        val byteRate = uint32(fmt, 8)
                         val blockAlign = uint16(fmt, 12)
                         val bits = uint16(fmt, 14)
                         skipFully(input, chunkSize - 16L)
@@ -130,7 +190,7 @@ object WavMerger {
                             skipFully(input, 1L)
                             consumed++
                         }
-                        format = WavInfo(0L, 0L, audioFormat, channels, sampleRate, byteRate, blockAlign, bits)
+                        format = WavInfo(0L, 0L, parsedFormat, channels, sampleRate, blockAlign, bits)
                     }
                     "data" -> {
                         dataOffset = consumed
@@ -149,38 +209,33 @@ object WavMerger {
                 }
                 require(consumed < 0xFFFFFFFFL) { "$name ka WAV header malformed hai." }
             }
-            val parsed = format!!
-            require(parsed.channels in 1..2 && parsed.sampleRate > 0L &&
-                parsed.blockAlign == parsed.channels * parsed.bitsPerSample / 8) {
-                "$name ka audio format supported nahi hai."
-            }
-            return parsed.copy(dataOffset = dataOffset!!, dataSize = dataSize!!)
+            return format!!.copy(dataOffset = dataOffset!!, dataSize = dataSize!!)
         }
     }
 
-    private fun createHeader(info: WavInfo, dataSize: Long): ByteArray {
+    private fun createHeader(sampleRate: Long, dataSize: Long): ByteArray {
         val header = ByteArray(HEADER_SIZE.toInt())
         "RIFF".toByteArray(Charsets.US_ASCII).copyInto(header, 0)
         put32(header, 4, 36L + dataSize)
         "WAVEfmt ".toByteArray(Charsets.US_ASCII).copyInto(header, 8)
         put32(header, 16, 16L)
         put16(header, 20, 1)
-        put16(header, 22, info.channels)
-        put32(header, 24, info.sampleRate)
-        put32(header, 28, info.sampleRate * info.blockAlign)
-        put16(header, 32, info.blockAlign)
-        put16(header, 34, info.bitsPerSample)
+        put16(header, 22, 1)
+        put32(header, 24, sampleRate)
+        put32(header, 28, sampleRate * 2L)
+        put16(header, 32, 2)
+        put16(header, 34, 16)
         "data".toByteArray(Charsets.US_ASCII).copyInto(header, 36)
         put32(header, 40, dataSize)
         return header
     }
 
-    private fun writeSilence(target: RandomAccessFile, byteCount: Long, buffer: ByteArray) {
-        buffer.fill(0)
+    private fun writeSilence(target: RandomAccessFile, byteCount: Long) {
+        val zeros = ByteArray(16 * 1024)
         var remaining = byteCount
         while (remaining > 0L) {
-            val count = minOf(buffer.size.toLong(), remaining).toInt()
-            target.write(buffer, 0, count)
+            val count = minOf(zeros.size.toLong(), remaining).toInt()
+            target.write(zeros, 0, count)
             remaining -= count
         }
     }
@@ -208,6 +263,9 @@ object WavMerger {
             }
         }
     }
+
+    private fun signed16(bytes: ByteArray, offset: Int): Int =
+        ((bytes[offset].toInt() and 0xFF) or (bytes[offset + 1].toInt() shl 8)).toShort().toInt()
 
     private fun uint16(bytes: ByteArray, offset: Int): Int =
         (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
