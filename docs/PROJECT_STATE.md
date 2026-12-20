@@ -218,3 +218,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - Static source inspection confirms a `char` + no-cleaner path can avoid invoking phoneme G2P/eSpeak. The reference VITS config uses linear spectrogram features and disables pitch/energy; pyworld is only imported by DIO at construction.
 - The main GANTTSTask still imports JETS and JointText2Wav unconditionally. No clean import trace or dependency SBOM has been produced, so the minimal dependency closure is not proven. Candidate training flags disable matplotlib/TensorBoard/W&B and attention plots to avoid optional training packages.
 - No dependency installation, training, dataset purchase, Android code change or APK build occurred. ESPnet remains a conditional clean-room experiment, not an approved production engine.
+
+
+- Follow-up: verified ESPnet-ONNX has an explicit VITS exporter adapter and documents VITS as supported. Export is driven from an ESPnet Text2Speech inference object. This makes the VITS-to-ONNX route technically plausible, but a custom Hindi/English graph export and Android device benchmark remain untested. See `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
