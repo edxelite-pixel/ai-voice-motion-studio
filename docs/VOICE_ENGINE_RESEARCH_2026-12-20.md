@@ -290,3 +290,22 @@ The VITS exporter itself has an MIT licence and an explicit VITS adapter, but it
 The PyPI 0.0.4 metadata for `espnet-tts-frontend` now advertises Apache-2.0 and has a PyPI publishing attestation, but the corresponding GitHub source snapshot has no LICENSE file. A June 2026 upstream discussion also recorded the missing licence; a package classifier alone does not settle the rights of the bundled cleaner code and its upstream-derived components. Since the char-token route does not need this frontend at runtime, do not install it merely to satisfy exporter package metadata. Prefer a controlled `--no-deps` exporter install or a narrowly vendored MIT exporter subset only after the actual import trace proves the exact requirements; preserve notices and audit all selected modules.
 
 References: https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/setup.py ; https://github.com/espnet/espnet_tts_frontend/tree/ad36ee0f6c9772a7ddf1da54bb5711e5c7ed6ecf ; https://github.com/espnet/espnet/discussions/6478 ; https://pypi.org/project/espnet-tts-frontend/
+
+
+## Exporter Python import-surface finding (static; runtime trace still pending)
+
+The earlier suggestion that `pip install --no-deps espnet_onnx` might be enough is too optimistic as a complete integration plan:
+
+- The package root `espnet_onnx/__init__.py` eagerly imports both ASR classes and TTS. The exporter package initializer eagerly imports both ASR and TTS exporters. A normal submodule import first executes these package initializers.
+- `espnet_onnx/export/tts/models/__init__.py` eagerly imports JETS, JointText2Wav, FastSpeech2, Tacotron2 and several vocoders alongside VITS. This broadens the Python import surface for a VITS-only export.
+- `export/tts/get_config.py` imports `PhonemeTokenizer` even for character-token models. ESPnet's phoneme tokenizer itself handles missing `g2p_en` and `jamo` with guarded imports, so these packages are not inherently required for the char path. However, a true import trace must prove no other transitive import requires them.
+- The exporter uses ONNX opset 18 and PyTorch's `torch.onnx.export(..., dynamo=True)`; this is a graph export path, not evidence that every resulting operator is supported by Android ONNX Runtime. Export, graph validation, Android CPU execution and target-device performance remain separate gates.
+
+**Revised engineering approach:** do not assume `--no-deps` alone solves the exporter. First run a clean import trace with all optional G2P/frontend packages absent. If package initializers or unrelated model imports force broad dependencies, create a minimal VITS-only adapter by vendoring only the required MIT-licensed exporter modules, retaining copyright/license notices and auditing every copied module. Do not modify upstream or install the full optional stack before this trace.
+
+Pinned source files:
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/__init__.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/__init__.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/__init__.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/get_config.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/utils/onnx_export.py
