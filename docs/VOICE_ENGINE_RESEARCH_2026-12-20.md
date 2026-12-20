@@ -229,3 +229,32 @@ Do not spend money on commercial speech data, commission recording, train a long
 - ESPnet TTS template: https://github.com/espnet/espnet/blob/master/egs2/TEMPLATE/tts1/README.md
 - ESPnet VITS LJSpeech training config: https://github.com/espnet/espnet/blob/master/egs2/ljspeech/tts1/conf/tuning/train_vits.yaml
 - ESPnet phoneme tokenizer modes: https://github.com/espnet/espnet/blob/master/espnet2/text/phoneme_tokenizer.py
+
+
+### ESPnet dependency closure: current upstream snapshot captured
+
+The current upstream master/pyproject.toml was fetched directly on 2026-12-20. It differs from older indexed snapshots, so any future experiment must pin a release/commit and regenerate its own lockfile rather than copying old install commands.
+
+Current declared install groups relevant to VITS:
+- Base ESPnet: setuptools, configargparse, packaging, typeguard, humanfriendly, scipy, numpy, PyYAML, soundfile, omniio, filelock, sentencepiece, librosa, torch_complex, einops, tqdm, espnet_model_zoo, hydra-core, omegaconf, torch, torchaudio, huggingface_hub.
+- [train]: lightning, tensorboard, torch_optimizer, matplotlib, nltk, wandb, editdistance, datasets, dask[distributed], dask_jobqueue, duckdb.
+- [tts]: pyworld, pypinyin, rjieba, vocos, espnet_tts_frontend, espnet-g2p-en, jamo, jaconv.
+- Current Python range is 3.12–3.13. The project pins supported Torch versions to 2.11.0, 2.13.0 or 2.14.0 and torchaudio 2.11.x. These are current upstream packaging facts, not a reproducible project lock.
+
+Positive licence-specific finding:
+- ESPnet's current packaging replaces kaldiio with omniio; the upstream change explicitly says kaldiio's licence restricts redistribution and describes omniio as a clean-room MIT implementation. This removes one previously identified licensing blocker in the current ESPnet code path.
+
+Still not cleared:
+- The exact dependency set for the VITS gan_tts path may be smaller than all of [train,tts], but it has not been proven by a clean minimal install and import/training smoke test. Do not install all extras.
+- A direct dependency list is not a complete SBOM. Every pinned wheel, sdist, native library, optional backend and transitive dependency still needs SPDX/licence review.
+- espnet_tts_frontend remains a concern; the character-token route is intended to avoid relying on it, but a clean import trace must confirm it is not imported by the selected VITS training/inference/export path.
+- wandb, Hugging Face download helpers, model-zoo code, and other optional tools must be disabled or excluded from the reproducible offline run unless required and individually cleared.
+- PyPI publisher provenance does not prove training-data or speaker rights for a model trained with the package.
+
+Decision: do not call the ESPnet stack licence-cleared yet. Next gate is a pinned, isolated, minimal VITS install with import tracing and an SBOM; only then decide whether to run a small training smoke test.
+
+References:
+- Current ESPnet source metadata: https://raw.githubusercontent.com/espnet/espnet/master/pyproject.toml
+- ESPnet 202612.post1 PyPI metadata: https://pypi.org/project/espnet/
+- omniio MIT metadata: https://pypi.org/project/omniio/0.1.2/
+- ESPnet change replacing kaldiio due to redistribution restrictions: https://github.com/espnet/espnet/pull/6625
