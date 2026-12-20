@@ -178,3 +178,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - None passes all project gates. Mithi models remain blocked by eSpeak/phonemizer dependencies, incomplete training-data provenance and no verified Android + My Voice path; Spark-Somya lacks documented English support and Android CPU deployment; TruthShield lacks verified dataset/speaker rights and Android proof.
 - Identified Cognegica's Hindi + English studio speech dataset as a possible clean-room training-data procurement lead. Its public listing claims commercial voice-cloning/training rights, but the contract, price, sample, legal entity and complete source/consent records have not been verified. It is **not approved data** and no purchase/contact was made.
 - No model, dataset, app dependency or production UI was added. The Android app remains unchanged. Continue searching for a candidate that passes every gate; do not lower the licence policy.
+
+
+### My Voice local profile contract (design-only)
+
+- Added `docs/MY_VOICE_LOCAL_PROFILE_SPEC.md` (commit `34dfbf5e17dc6a37d57b4f90a2e3c571e1742424`). It defines an engine-neutral, app-private profile manifest, source-audio validation, consent acknowledgement, transcript handling, engine-specific artifact binding, lifecycle/deletion/export behaviour, and failure recovery.
+- This is deliberately documentation-only. No My Voice UI, permissions, storage code, model, network path, or runtime dependency was added to the Android app.
+- The contract distinguishes reference-audio conditioning from actual model fine-tuning and prohibits claiming a trained model unless the selected engine really trains/adapts one.
+- Next: continue the clean-room training/runtime feasibility audit. Do not start app implementation until a complete model + dataset + frontend + runtime path passes licence/provenance and representative-device tests.
