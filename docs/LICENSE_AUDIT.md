@@ -95,3 +95,14 @@ Sources reviewed:
 - GPT-SoVITS official repository: https://github.com/bilibili/GPT-SoVITS
 - StyleTTS2 official repository: https://github.com/yl4579/StyleTTS2
 - Qwen3-TTS 0.6B Base model card: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+
+
+## Clean-room training path under investigation
+
+| Candidate | Useful technical facts | License / provenance / platform finding | Decision |
+|---|---|---|---|
+| [ESPnet](https://github.com/espnet/espnet) with a from-scratch single-speaker TTS recipe (e.g. VITS / FastSpeech2) | ESPnet code is Apache-2.0 and provides reproducible TTS training recipes, custom dataset workflows, VITS/FastSpeech2/JETS architectures and neural vocoder integration. A from-scratch run could use only the consenting user's own recordings and transcripts, avoiding an opaque external voice corpus/checkpoint. | ESPnet's Apache licence does not clear its optional extras, tools, vocoder, text frontend, Kaldi-related utilities or transitive Python/native packages. Need pin a minimal recipe and audit every dependency. No Android-ready exported model or performance result has been demonstrated yet. ESPnet docs caution that small datasets can be difficult and mention pretrained adaptation as a usual remedy; from-scratch single-speaker quality may require substantial clean, transcribed audio and GPU training. | **Promising clean-room research path, not approved for integration yet.** Next audit: minimal VITS recipe, own-data-only training, Hindi frontend, vocoder, export/inference runtime and Android memory/latency. |
+
+This is a potentially better route for the strict provenance requirement than adopting a pretrained voice model with undisclosed training data: train the speaker model and vocoder from scratch on recordings the user owns or is authorized to use. It is not yet a proven product solution. The exact training-data quantity, quality target, GPU requirements, resulting model size, Android runtime and complete dependency licence chain must be measured before committing to this architecture.
+
+Source: ESPnet official repository and TTS recipe documentation: https://github.com/espnet/espnet and https://espnet.github.io/espnet/recipe/tts1.html
