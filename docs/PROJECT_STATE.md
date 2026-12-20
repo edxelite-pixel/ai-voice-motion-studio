@@ -295,3 +295,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - Further pinned import search: `torch_complex` is required by the current VITS LogMel/STFT path and is Apache-2.0; SentencePiece is imported eagerly by the generic tokenizer registry but can likely be lazy-loaded/omitted for `token_type=char`; `einops`, `filelock`, `huggingface_hub`, Hydra and OmegaConf appear unrelated to the selected VITS path and are candidates for exclusion after a clean import trace.
 - Candidate minimal stack is now narrowed to Python 3.12/3.13, supported Torch + Torchaudio 2.11.0, NumPy/SciPy, PyYAML, typeguard, humanfriendly, packaging, configargparse, torch-complex, and optionally SentencePiece. This is not yet a resolved lockfile or approved installation set.
 - See the updated `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md` for package-level licence findings, exact pinned import references, and WAV-only fork scope.
+
+
+- A no-install SciPy WAV adapter smoke test succeeded for PCM16 and float32 round-trips; PCM24 read convention was verified (SciPy returns left-aligned int32, normalize by 2^31). A WAV-only reader/writer is feasible, but multi-column, slicing, subtype and error semantics still need unit tests before replacing ESPnet's SoundScpReader.
