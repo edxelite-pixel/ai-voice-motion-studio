@@ -42,7 +42,21 @@ object WavMerger {
                 }
             }
         }
-        val infos = sources.mapIndexed { index, open -> inspect(open, parts[index].name) }
+        mergeStreams(sources, parts.map { it.name }, output)
+    }
+
+    /**
+     * File/stream-only merge entry point so WAV conversion can be regression-tested
+     * on the JVM without constructing Android Context or ContentResolver objects.
+     */
+    internal fun mergeStreams(
+        sources: List<() -> InputStream>,
+        names: List<String>,
+        output: File
+    ) {
+        require(sources.size >= 2) { "Merge ke liye kam se kam 2 audio files chahiye." }
+        require(names.size == sources.size) { "Audio segment names ka count match nahi karta." }
+        val infos = sources.mapIndexed { index, open -> inspect(open, names[index]) }
         val targetSampleRate = infos.first().sampleRate
         require(targetSampleRate in 8000L..192000L) { "Audio ka sample rate supported nahi hai." }
         infos.forEachIndexed { index, info ->
