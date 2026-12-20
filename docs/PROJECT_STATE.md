@@ -242,3 +242,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - Static source audit found eager imports of JETS + JointText2Wav in ESPnet's GAN TTS task, even for VITS-only config.
 - ESPnet-ONNX also eagerly imports ASR/TTS model families; the VITS adapter has an ASR-layer helper import and uses opset-18/dynamo graph export with `torch._check`.
 - No clean import trace, SBOM, package installation, training, vendoring, Android code change or APK build. Continue research only; do not integrate.
+
+
+### ESPnet VITS character-token route — 2026-12-20
+
+- New static finding: ESPnet VITS training can likely avoid G2P/eSpeak and the optional TTS frontend using `token_type=char`, `cleaner=null`, `g2p=null`, with pitch/energy disabled. G2P imports are guarded; character tokenizer does not instantiate the phoneme tokenizer.
+- Candidate training install is ESPnet core + `[train]`, not `[all]`/`[tts]`; still no complete dependency SBOM or clean import trace.
+- Exporter remains unresolved: eager ASR/TTS imports plus broad registry; package setup declares G2P/jamo/frontend even though char path may not use them. Need source-level licence/import closure before disposable environment.
+- `espnet-tts-frontend` 0.0.4 PyPI now has Apache classifier and publish provenance, but reviewed GitHub tree still lacks standalone LICENSE; preferred path is omit it if possible.
+- No dependency install, training, vendoring, Android code change or APK build.
