@@ -342,7 +342,7 @@ Sources inspected:
 
 ## Maintainer clarification request prepared (2026-12-20)
 
-No public issue or email has been sent. User approval is required before contacting the upstream maintainer. Official Software Mansion contact page: https://swmansion.com/contact/ (the contact page provides a project enquiry route).
+The clarification email was sent to projects@swmansion.com on 2026-12-20 after the user instructed us to proceed. Gmail returned message ID 1a2919950b25916f. No public issue was created. Official Software Mansion contact page: https://swmansion.com/contact/.
 
 Questions to send regarding Phonemis Hindi Protophone weights:
 1. Does Software Mansion grant an express right to use, modify, redistribute, and commercially bundle the Hindi file data/hi/phonemizer_hi.bin in a paid Android app and on Google Play, including offline redistribution inside the APK/app download?
@@ -374,7 +374,7 @@ Decision gate: do not bundle the Hindi model until the upstream response is suff
 ## Contact attempt status (2026-12-20)
 
 - The prepared clarification was not delivered through GitHub: the connected GitHub integration returned HTTP 403 (Resource not accessible by integration) when attempting to create an issue on software-mansion-labs/Phonemis. No issue was created.
-- Software Mansion's official contact page lists the project enquiry email as projects@swmansion.com: https://swmansion.com/contact/ . A direct email draft is ready in the section above.
+- Software Mansion's official contact page lists the project enquiry email as projects@swmansion.com: https://swmansion.com/contact/ . The email was sent; awaiting a written response.
 - Sending the email is pending a connected mail account. Do not claim the maintainer has been contacted until an actual sent-message confirmation is available.
 - The Hindi Phonemis model remains NOT APPROVED for commercial bundling pending written clarification.
 
