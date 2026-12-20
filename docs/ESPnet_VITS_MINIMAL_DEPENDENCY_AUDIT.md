@@ -1,0 +1,108 @@
+# ESPnet VITS minimal dependency audit
+
+Reviewed: 2026-12-20  
+Upstream repository: https://github.com/espnet/espnet  
+Pinned source snapshot: `1f9fddf3563da16169b051287cfad3922cfb8e4d`  
+Upstream `version.txt`: `202612.post1`
+
+## Decision
+
+**Conditional research route only. Not licence-cleared; do not install, train, export, or integrate yet.**
+
+A VITS-only experiment using character tokens, no cleaner, no G2P, linear spectrogram features, and no pitch/energy extractors appears capable of avoiding the GPL eSpeak frontend and most of ESPnet's optional TTS extras. This is based on static source inspection at the pinned commit. It is not yet a clean-environment import trace, resolved lockfile, SBOM, or successful training run.
+
+## What the pinned source establishes
+
+### Text path
+
+- `GANTTSTSTask` accepts `token_type=char`; `g2p` is only meaningful for `token_type=phn`.
+- `build_tokenizer()` returns `CharTokenizer` for `token_type=char`; it does not instantiate `PhonemeTokenizer`.
+- `CharTokenizer` is implemented using Python string iteration and has no G2P runtime dependency.
+- `phoneme_tokenizer.py` is imported by the task to populate the G2P choices, but its `g2p_en` and `jamo` imports are guarded by `try/except ImportError`. The selected character-token path does not call those G2P functions.
+- `cleaner: null` means `TextCleaner` has no cleaner operation to execute. Its optional cleaner imports are guarded.
+- No eSpeak invocation is required by this selected configuration.
+
+Important language-quality limitation: the upstream `CharTokenizer` iterates Unicode code points, not user-perceived grapheme clusters. A project-owned Hindi/English text-normalization and tokenization policy is still required. It must be identical during training and inference and be tested on Devanagari matras, nukta, virama/conjuncts, ZWJ/ZWNJ, punctuation, Latin text, numbers and mixed-script text. Human pronunciation review is mandatory.
+
+### Audio/model path
+
+The official LJSpeech VITS config at this snapshot selects:
+- `tts: vits`
+- `feats_extract: linear_spectrogram`
+- `pitch_extract: null`
+- `energy_extract: null`
+- VITS generator + HiFi-GAN discriminator
+- `plot_pred_mos: false`
+
+The `Dio` feature extractor imports `pyworld` only when its constructor is called. With `pitch_extract: null`, that optional pitch dependency should not be instantiated. VITS uses the linear spectrogram extractor; its HiFi-GAN mel loss imports ESPnet's `LogMelFbank`, which uses the base `librosa` dependency.
+
+### Optional package exclusions to verify
+
+Static search of this exact source snapshot found:
+- `espnet_tts_frontend`: declared in the `[tts]` extra, but no Python source import in the reviewed repository snapshot.
+- `vocos`: source usage found in ESPnet3 F5-TTS, not in the ESPnet2 VITS route inspected.
+- `pyworld`: imported inside `Dio.__init__`; avoid by leaving pitch extraction disabled.
+- `pypinyin`: imported inside phoneme-G2P functions, not the character-token path.
+- `rjieba`: used by ESPnet3 F5-TTS pinyin preprocessing, not the ESPnet2 VITS character-token path.
+- `espnet-g2p-en` / `g2p_en` and `jamo`: optional guarded imports in the phoneme tokenizer; not used by `CharTokenizer`.
+
+These are source-path findings, not a statement that every package can safely be removed from every ESPnet installation.
+
+## Training-entry-point caveats
+
+- The official entry point is `espnet2/bin/gan_tts_train.py`, which imports `GANTTSTask`.
+- `GANTTSTask` currently imports `JETS` and `JointText2Wav` unconditionally as well as VITS. This widens the module import surface beyond the model selected in the YAML config. The static source scan did not find direct imports of `espnet_tts_frontend` or `vocos` in the inspected ESPnet2 files, but only a real import trace can prove the active closure.
+- If the default task entry point forces unrelated optional dependencies, the next design to test is a small VITS-only task wrapper/fork that registers only VITS, linear spectrogram, the required collate/preprocessor, and `GANTrainer`. Do not patch upstream or create that wrapper until the minimal import trace identifies a concrete blocker.
+
+## Training extras and safe flags to test
+
+ESPnet's `[train]` extra includes Lightning, TensorBoard, torch_optimizer, matplotlib, NLTK, W&B, editdistance, datasets and Dask packages. The standard `GANTrainer` path does not inherently require Lightning.
+
+The generic task defaults `use_matplotlib=true` and `use_tensorboard=true`, which can pull optional logging packages. A minimal experiment should explicitly set:
+- `use_matplotlib=false`
+- `use_tensorboard=false`
+- `use_wandb=false`
+- `num_att_plot=0`
+- `use_adapter=false`
+- `sharded_ddp=false`
+- `pitch_extract=null`
+- `energy_extract=null`
+- `plot_pred_mos=false`
+- both optimizers to PyTorch `adamw`
+
+This is a candidate flag set to validate, not a ready-to-run install command. The official VITS recipe itself documents a reference test on 4× V100 32 GB GPUs taking around two weeks; it does not define a minimum hardware requirement.
+
+## Declared base dependency inventory still required
+
+At the pinned commit, ESPnet's base project metadata declares setuptools, configargparse, packaging, typeguard, humanfriendly, scipy, numpy, PyYAML, soundfile, omniio, filelock, sentencepiece, librosa, torch_complex, einops, tqdm, espnet_model_zoo, hydra-core, omegaconf, torch, torchaudio and huggingface_hub.
+
+ESPnet's packaging notes say `omniio` replaced `kaldiio` because of redistribution restrictions; `omniio` is declared MIT. This removes that previously identified blocker, but does not clear the remaining dependency tree.
+
+Still required before any environment install:
+1. Resolve and pin every direct and transitive package for the selected Python / CUDA / PyTorch platform.
+2. Generate an SPDX or CycloneDX SBOM including wheels, sdists, native libraries and build-time dependencies.
+3. Verify every licence against the project's MIT / Apache-2.0 / BSD-only policy.
+4. Record package source URLs, exact versions and hashes; inspect any bundled native code.
+5. Run an import trace with the optional extras deliberately absent and the proposed flags.
+6. Run a tiny data-loader + forward/backward smoke test only after steps 1–5 pass.
+
+## Source files inspected
+
+All source links below are pinned to the same commit:
+- [pyproject.toml](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/pyproject.toml)
+- [version.txt](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/version.txt)
+- [GAN TTS task](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/tasks/gan_tts.py)
+- [GAN TTS training entry point](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/bin/gan_tts_train.py)
+- [VITS implementation](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/gan_tts/vits/vits.py)
+- [VITS training config](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/egs2/ljspeech/tts1/conf/tuning/train_vits.yaml)
+- [Character tokenizer](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/char_tokenizer.py)
+- [Tokenizer factory](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/build_tokenizer.py)
+- [Phoneme tokenizer](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/phoneme_tokenizer.py)
+- [Common preprocessor](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/train/preprocessor.py)
+- [GAN trainer](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/train/gan_trainer.py)
+- [DIO pitch extractor](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/tts/feats_extract/dio.py)
+- [Log-mel loss frontend](https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/layers/log_mel.py)
+
+## Next gate
+
+Build the package lock + SBOM from this pinned source snapshot and run a minimal import trace without the `[tts]` and `[train]` extras. If the import trace fails due to the unconditional non-VITS task imports, isolate the VITS task instead of installing broad extras. No dataset purchase, training run, Android code change or APK build is authorised by this audit.
