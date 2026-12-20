@@ -271,6 +271,12 @@ private fun StudioHome() {
                 val tempFile = File(context.cacheDir, "story_merge_${System.currentTimeMillis()}.wav")
                 val result = runCatching {
                     WavMerger.merge(context, partsToMerge, tempFile)
+                    val validMergedWav = tempFile.exists() && tempFile.inputStream().use {
+                        WavFileValidator.isValidPcm16(it)
+                    }
+                    if (!validMergedWav) {
+                        throw IllegalStateException("Merged story WAV check pass nahi hua; incomplete file save nahi ki.")
+                    }
                     var savedUri: Uri? = null
                     var savedFile: File? = null
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -286,6 +292,12 @@ private fun StudioHome() {
                             context.contentResolver.openOutputStream(uri, "w")?.use { output ->
                                 tempFile.inputStream().use { input -> input.copyTo(output) }
                             } ?: throw IllegalStateException("Merged story file write ke liye open nahi hui.")
+                            val validSavedWav = context.contentResolver.openInputStream(uri)?.use {
+                                WavFileValidator.isValidPcm16(it)
+                            } ?: false
+                            if (!validSavedWav) {
+                                throw IllegalStateException("Merged story file storage mein verify nahi hui.")
+                            }
                             val published = context.contentResolver.update(
                                 uri,
                                 ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
@@ -305,6 +317,13 @@ private fun StudioHome() {
                         }
                         savedFile = File(folder, storyFileName)
                         tempFile.copyTo(savedFile!!, overwrite = true)
+                        val validSavedWav = savedFile!!.inputStream().use {
+                            WavFileValidator.isValidPcm16(it)
+                        }
+                        if (!validSavedWav) {
+                            savedFile!!.delete()
+                            throw IllegalStateException("Merged story file storage mein verify nahi hui.")
+                        }
                     }
                     Pair(savedUri, savedFile)
                 }
