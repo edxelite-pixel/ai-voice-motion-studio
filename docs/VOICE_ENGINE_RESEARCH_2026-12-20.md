@@ -127,3 +127,45 @@ No model currently passes all three gates simultaneously:
 3. Personal Voice support that can reuse a user's local reference recording.
 
 Do not integrate DviTTS-Nano, full DviTTS, Maya 2 Native, or VoxCPM2 as production engines at this stage. Continue searching for a compact, rights-cleared bilingual base model; in parallel, prepare only engine-neutral Personal Voice product/data contracts.
+
+
+## Android deployment path: ESPnet-ONNX + ONNX Runtime (2026-12-20)
+
+### Newly verified platform facts
+
+- The ESPnet-ONNX README documents a TTS exporter (`TTSModelExport`) and explicitly shows exporting a locally trained ESPnet `Text2Speech` object to ONNX, including quantization. Its inference example loads an ONNX TTS model and returns generated waveform samples. This establishes a documented export path at the Python-tooling level; it does not establish that every VITS graph/config exports correctly.
+- ESPnet-ONNX's published installation instructions include `espnet_onnx`, and for exporting a trained/pretrained model additionally require PyTorch, ESPnet, model-zoo and ONNX packages. The README also describes optional developer dependencies. This reinforces that the exporter belongs in a separate offline desktop training/export environment, not in the Android APK.
+- ONNX Runtime's official mobile guide explicitly supports Android Java/C/C++ through the `onnxruntime-android` package. Android supports CPU by default and offers NNAPI and XNNPACK execution providers. Its guidance is to benchmark the exact model/device; unsupported operator partitions can make accelerator performance worse.
+- ONNX Runtime's Android build guide documents ARM64 Android NDK builds and AAR output. Its R8 guidance requires keeping `ai.onnxruntime` classes in minimized Android builds.
+- The official mobile guide's illustrative 1.18.0 ResNet50 custom runtime was about 7.5 MB AAR versus 24.4 MB prebuilt AAR. These are not TTS measurements and must not be used as a promised app-size estimate. A model-specific custom runtime would require generating the operator config from the actual exported TTS graph.
+- The official mobile guide requires measuring APK size, model size, latency and power. It also states the model must fit device storage and memory. No VITS-specific Android benchmark has been found for this project.
+
+### Practical architecture conclusion
+
+A plausible clean-room route remains:
+
+1. Train a single-speaker Hindi/English model offline on a desktop/workstation using only consent-cleared recordings and transcripts.
+2. Keep the Hindi text frontend project-authored; do not use ESPnet's GPL eSpeak Hindi frontend. Use a separately audited English path or the same Unicode/grapheme frontend only after linguistic quality tests.
+3. Export the trained TTS model to ONNX in a pinned desktop environment.
+4. Inspect the ONNX graph, operators, dynamic shapes, vocoder path and numerical parity. Quantize only after audio-quality comparison.
+5. Build an Android ARM64 inference proof using the official `onnxruntime-android` AAR first; consider a custom reduced runtime only after the model's operator list is known.
+6. Benchmark on a real mid-range Android device for peak RSS, cold/warm latency, real-time factor, thermal throttling, battery use, cancellation and Hindi/English audio quality.
+
+### What is still a blocker
+
+- The prior ESPnet review found the Hindi eSpeak frontend is GPL-3.0-or-later and the documented `espnet_tts_frontend` dependency has no explicit upstream licence text. Avoid those components unless the licence issue is resolved.
+- The exact minimal single-speaker VITS training dependency closure, custom Hindi/English frontend, vocoder dependencies, ONNX export dependencies and all transitive licences remain unaudited.
+- A custom grapheme frontend is a hypothesis, not yet a proven Hindi/English pronunciation solution.
+- No target-phone VITS ONNX model has been built or benchmarked. Runtime support at the platform level is not proof that this specific TTS graph will run.
+- The amount of clean speech needed for a from-scratch voice with acceptable quality remains unknown; do not promise that a few minutes of recording can train a high-quality model from scratch. Short reference audio may work only with a future cleared pretrained base model that explicitly supports reference conditioning.
+
+### Decision
+
+Keep ESPnet + custom frontend + ONNX Runtime as a **conditional clean-room experiment**, not an approved product engine. It is now clear that a documented ONNX TTS export and Android runtime route exists in principle, but the exact model, licence closure, Hindi frontend and phone performance are not yet proven.
+
+### Official references
+
+- ESPnet-ONNX TTS export/inference README: https://github.com/espnet/espnet_onnx
+- ONNX Runtime mobile deployment and benchmarking guidance: https://onnxruntime.ai/docs/tutorials/mobile/
+- ONNX Runtime Android NDK/AAR build and R8 guidance: https://onnxruntime.ai/docs/build/android.html
+- ONNX Runtime Java API: https://onnxruntime.ai/docs/get-started/with-java.html
