@@ -74,3 +74,15 @@ The installed Android TTS provider and its voices are third-party components gov
 - The ESPnet-maintained espnet-g2p-en fork does include Apache-2.0 licence text and a fork notice, but uses NLTK/CMUdict resources that need separate provenance review; it is English-only and can be avoided in a custom grapheme frontend.
 - ONNX Runtime's Android Java API and MIT licence are promising; exact AAR pinning, telemetry/network-permission configuration, VITS graph compatibility and Android benchmarks remain outstanding.
 - **Decision:** do not integrate ESPnet or ONNX dependencies into Android yet. At most, continue a local desktop feasibility experiment after defining a minimal pinned dependency closure and custom frontend. See docs/LICENSE_AUDIT.md for exact files and decisions.
+
+### Public pretrained neural voice audit (2026-12-20)
+
+- Public candidates were screened for Hindi + English, commercial terms, training-data provenance, third-party voice/model assets and Android practicality.
+- Mithi Tiny is a promising size/architecture candidate on paper: Apache-2.0, 13.2M parameters, 9.9 MB quantized weights, Hindi + English and 2 built-in voices. However its published quickstart includes espeakng-loader (bundled eSpeak NG, GPL-3.0-or-later) and phonemizer-fork; full training-data provenance and Android ONNX compatibility are not established. **Research prototype candidate only; not approved for shipping.**
+- Mithi v1 Edge/v2 Flash have Apache model cards and more voices, but retain the same eSpeak/phonemizer dependency concern and are larger.
+- IndicF5 has an MIT model card and Hindi support, but is trained on 1,417 hours from multiple Indic corpora including CC-BY-4.0 sources; its weights are gated behind an information-sharing/acceptance flow. Not approved under the project's strict MIT/Apache/BSD-only rule.
+- Indic Parler-TTS Pretrained is Apache-2.0 and supports Hindi/English, but its disclosed training table includes several CC-BY-4.0 datasets and it has 0.9B parameters. Not approved and not phone-sized.
+- Indic-Speak supports 22 Indian languages + English and has a commercial-use path, but uses a custom Indic Open Model License with attribution, share-alike, hosted-service approval and scale-triggered commercial licence terms; it is a multi-billion-parameter model. Not eligible under current policy.
+- Maya 2 Native is Apache-2.0 and supports Hindi/English with built-in voices, but is approximately 5 GB BF16 / 2.5B parameters, does not disclose dataset identities/composition, and lists an upstream CC-BY-4.0 Mimi component. Not approved.
+- No candidate has yet passed all our gates. Next technical investigation should focus narrowly on Mithi Tiny's source/ONNX path and whether the GPL eSpeak frontend can be fully replaced; no model/runtime was added to Android.
+- See docs/LICENSE_AUDIT.md for source links, detailed decisions and next checks.
