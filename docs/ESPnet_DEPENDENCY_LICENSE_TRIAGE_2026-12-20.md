@@ -100,3 +100,25 @@ This suggests a trimmed environment may be much smaller than `espnet[train]`, bu
 - No source code vendored or patched.
 - No Android application code changed.
 - No APK build was needed.
+
+
+## Import-path narrowing follow-up
+
+A pinned GitHub code search and source inspection at the attested commit `15aec4e0a7f64609f16198e93c31345346e4c06c` refined the two blockers:
+
+- Searching the ESPnet2 tree for `tqdm` imports found uses in enhancement inference and `lightning_train.py`, but no hits under `espnet2/train`, `espnet2/tasks`, or `espnet2/gan_tts`. This strongly suggests `tqdm` can be omitted from a VITS-only GAN training subset. This is static evidence only; the import trace remains the final test.
+- `espnet2/utils/pretrained.py` imports `ModelDownloader` from `espnet_model_zoo` inside the download helper function, not at module import. `espnet2/tasks/abs_task.py` imports ESPnet's local `load_pretrained_model` helper instead. This suggests the Model Zoo can also be omitted for random-initialized training, subject to the full import trace.
+- The other ESPnet2 `librosa` references found are in optional augmentation and batch-wave augmentation paths. The VITS LogMel module is the confirmed active use that must be replaced or retained. Do not enable the librosa-based augmentation path in the minimal recipe.
+- The standard GAN trainer source uses the base trainer and conditionally imports TensorBoard, W&B and Matplotlib only on their respective enabled paths. The VITS recipe should disable those paths and avoid Lightning.
+
+The mel-filterbank comparison was expanded to eight parameter combinations covering 16 kHz, 22.05 kHz and 24 kHz; FFT sizes 512, 1024 and 2048; 80 and 100 mel bins; HTK and Slaney scales; and Slaney normalization. Across these tests, maximum absolute coefficient difference ranged from approximately `6.4e-08` to `1.25e-07`, with mean squared error below `1e-17`. Tests used the pre-existing PyTorch/torchaudio 2.10.0 CPU environment, not the exact ESPnet-supported production pair. This strengthens the replacement hypothesis but does not replace exact-version parity tests.
+
+### Revised minimal-subset hypothesis
+
+A small ESPnet2 VITS-only source subset may be able to omit:
+- `librosa` after replacing only the active LogMel filterbank construction with Torchaudio's API and adding parity tests;
+- `tqdm`, if the selected import closure remains free of enhancement and Lightning entry points;
+- `espnet_model_zoo` and its download-only support dependencies, because this experiment starts from random initialization and does not load public checkpoints;
+- optional `[train]` dependencies for Lightning, TensorBoard, W&B, Matplotlib, NLTK, Dask, datasets, dask-jobqueue, DuckDB and torch_optimizer, if the chosen GANTrainer path and flags are confirmed not to import them.
+
+This is now the preferred research direction over installing ESPnet's published dependency groups. It requires a deliberately maintained minimal source/package subset, exact source notices, and an import-closure test. No subset has been created yet.
