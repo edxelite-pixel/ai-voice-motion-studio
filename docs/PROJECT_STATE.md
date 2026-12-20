@@ -9,14 +9,14 @@ The active project is the fresh native Android application in Kotlin + Jetpack C
 ## Current verified baseline
 
 - Repository: `edxelite-pixel/ai-voice-motion-studio`, branch `main`.
-- Build #40, commit `727b91b2349e5b56eb2efd624ffd73cade6669a8`, completed successfully in GitHub Actions.
+- Latest verified build at this checkpoint: build #71, commit `604f027d249c98666285a82a2a1ad46af29113a5`, completed successfully in GitHub Actions.
 - App supports Hindi/English selection, text entry, text metrics, speed control, TXT/DOCX import, WAV generation through an installed Android TTS provider, saved-audio playback/share, and SRT/VTT export.
 - Installed voices can be enumerated by selected language, selected by the provider's actual voice name, and previewed. Language, speed and selected voice are persisted in app-private preferences.
 - App does not bundle a neural TTS model or voice pack. Offline availability and voice options depend on the installed Android TTS provider.
 - Android platform TTS is a temporary compatibility/testing option only. It is not the final bundled commercial voice foundation, and the app must not imply that provider voices are licensed or supplied by this project.
 - SRT/VTT cue timing is approximate in current real-world use and has been deferred. Do not spend more time changing subtitle timing until a reliable alignment strategy is selected.
 - Advanced pause sliders are currently UI-only and are not applied to Android provider synthesis.
-- Pronunciation dictionary is not implemented yet. Local audio history is implemented and confirmed working by the owner on-device. Batch generation (single TXT/DOCX import, paragraph/line segmentation, per-segment offline voice assignment, and separate sequential WAV outputs) is implemented and the owner confirmed on-device that different voices generate and play correctly. One-file story merge is implemented, GitHub Actions build #70 passed, and the owner confirmed on-device that the merged story plays in the correct sequence and appears in Recent Audio. Batch stop-after-current-segment control is now being added.
+- Pronunciation dictionary is not implemented yet. Local audio history is implemented and confirmed working by the owner on-device. Batch generation (single TXT/DOCX import, paragraph/line segmentation, per-segment offline voice assignment, and separate sequential WAV outputs) is implemented and the owner confirmed on-device that different voices generate and play correctly. One-file story merge is implemented, GitHub Actions build #70 passed, and the owner confirmed on-device that the merged story plays in the correct sequence and appears in Recent Audio. Batch stop-after-current-segment control is implemented, build #71 passed, and the owner confirmed on-device that the button works.
 - The Android app package ID is currently `com.edxelite.aivoicemotionstudio`.
 
 ## License and model gate
@@ -42,9 +42,9 @@ The installed Android TTS provider and its voices are third-party components gov
 
 1. Keep the installed Android provider mode as a temporary compatibility/testing path; verify its user-facing generation feedback and file lifecycle.
 2. Personal voice candidate audit (2026-12-20): VoxCPM2 is the closest technical match (Hindi among 30 languages; Apache-2.0 code/weights; LoRA/full fine-tuning from about 5–10 minutes), but maintainers do not disclose training dataset details, so it fails the current provenance gate and is not approved for shipping. OpenVoice is MIT but reference-audio cloning rather than persistent fine-tuning and its documented V2 native languages omit Hindi. GPT-SoVITS documents fine-tuning but its supported language list omits Hindi. StyleTTS2 has a GPL inference dependency in the default path. See `docs/LICENSE_AUDIT.md` for evidence and decisions. Do not integrate any of these candidates yet.
-3. Continue searching for a Hindi-capable, fully provenance-cleared training stack. Also investigate a clean-room ESPnet VITS/FastSpeech2 path trained from scratch only on the user's consented recordings and transcripts; ESPnet is Apache-2.0, but its full optional dependency/vocoder/text frontend chain and Android export remain unaudited. Evaluate an offline desktop preparation/training workflow with local Android model import as a feasibility path; direct 2B-model training on ordinary phones is not a realistic baseline.
+3. Continue searching for a Hindi-capable, fully provenance-cleared training stack. Pocket TTS Hindi has a promising compact ONNX/native shape but is rejected because its weights and disclosed Hindi training datasets are CC-BY-4.0; it is Hindi-only and not Android-benchmarked here. uccharan 1.2.2 is a promising Apache-2.0 Hindi/English G2P/text-preparation candidate, but its native Android packaging and dependency/data closure are unaudited; exclude its optional CC-BY-SA packs. Also investigate a clean-room ESPnet VITS/FastSpeech2 path trained from scratch only on the user's consented recordings and transcripts; ESPnet is Apache-2.0, but its full optional dependency/vocoder/text frontend chain and Android export remain unaudited. Evaluate an offline desktop preparation/training workflow with local Android model import as a feasibility path; direct 2B-model training on ordinary phones is not a realistic baseline.
 4. Design the My Voice UI and data flow after the technical feasibility and licence audit; keep recording data local and consent-gated.
-5. Merged story WAV device test: **confirmed working by owner** (sequence, playback, Recent Audio). Add safe batch stop-after-current-segment support.
+5. Merged story WAV and batch stop-after-current-segment: **confirmed working by owner** (sequence, playback, Recent Audio, and safe stop after the active segment).
 6. Revisit accurate subtitle alignment later; do not describe current SRT/VTT timing as exact.
 7. Before release: package ID decision, third-party notices/credits, dependency report review, crash diagnostics, tests, memory/battery profiling, and Play Store policy review.
 8. Plan photo + audio lip-sync as a separate module only after Module 1 is stable and every model/component licence is cleared.
@@ -145,3 +145,16 @@ The installed Android TTS provider and its voices are third-party components gov
 - Added a batch-only **Stop after current segment** action. It lets the active dialogue finish and save as a complete WAV, then stops before starting the next dialogue.
 - This avoids cutting a WAV mid-write or leaving a corrupt partial file. Already completed segment files remain in Recent Audio. The story merge action remains unavailable for an incomplete batch.
 - Device test pending; do not mark this control as verified until the owner confirms it.
+
+
+### Batch stop-after-current-segment device verification (2026-12-20)
+
+- Owner confirmed the **Stop after current segment** button works on-device.
+- Build #71 / commit `604f027d249c98666285a82a2a1ad46af29113a5` passed Android lint and debug APK build in GitHub Actions.
+- The batch workflow is now device-confirmed for per-segment voice generation, story merge, and safe stop-after-current behavior.
+
+### New My Voice candidate screen (2026-12-20)
+
+- Pocket TTS Hindi v0.1 has a compact 109.5M-parameter, approximately 240 MB selectively quantized ONNX/native CPU bundle and prompt-based Hindi voice cloning. It is **not approved** because the model weights and disclosed IndicVoices/Kathbath Hindi training sources are CC-BY-4.0; it is Hindi-only and has no project Android device benchmark.
+- uccharan 1.2.2 is Apache-2.0 and supports Hindi/English phonemization and training-data preparation, but it is a frontend/helper, not a TTS engine. Native Android packaging and full dependency/data audit remain open; optional CC-BY-SA packs must be excluded.
+- Next practical step: inspect uccharan's pinned source and native build/dependency closure as a standalone research audit. Do not add dependencies or production My Voice UI yet.
