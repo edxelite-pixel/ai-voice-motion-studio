@@ -9,7 +9,7 @@ The active project is the fresh native Android application in Kotlin + Jetpack C
 ## Current verified baseline
 
 - Repository: `edxelite-pixel/ai-voice-motion-studio`, branch `main`.
-- Latest verified build at this checkpoint: build #71, commit `604f027d249c98666285a82a2a1ad46af29113a5`, completed successfully in GitHub Actions.
+- Latest verified build at this checkpoint: build #100, commit `14d8f0bee1dfc6a438f36a178f996b3c77dd70d0`, completed successfully in GitHub Actions.
 - App supports Hindi/English selection, text entry, text metrics, speed control, TXT/DOCX import, WAV generation through an installed Android TTS provider, saved-audio playback/share, and SRT/VTT export.
 - Installed voices can be enumerated by selected language, selected by the provider's actual voice name, and previewed. Language, speed and selected voice are persisted in app-private preferences.
 - App does not bundle a neural TTS model or voice pack. Offline availability and voice options depend on the installed Android TTS provider.
@@ -39,6 +39,9 @@ The installed Android TTS provider and its voices are third-party components gov
 - Do not promise that a trained model is legally cleared for redistribution just because the user supplied the recordings. Distinguish personal use of a locally trained model from redistribution of the model.
 
 ## Next work, in order
+
+- The two major remaining product deliverables are (1) commercially cleared offline Hindi + English neural TTS and (2) a consent-gated local My Voice workflow. Keep both as the top priorities; do not spend effort on unrelated UI polish while these engine gates remain unresolved.
+- Latest candidate review is documented in `docs/VOICE_ENGINE_RESEARCH_2026-12-20.md`. VoxCPM2 now has an upstream C++/GGUF on-device inference route and Hindi/English cloning, but its undisclosed training-data provenance blocks approval; its Android performance is also unverified. Do not integrate it unless both gates are resolved.
 
 1. Keep the installed Android provider mode as a temporary compatibility/testing path; verify its user-facing generation feedback and file lifecycle.
 2. Personal voice candidate audit (2026-12-20): VoxCPM2 is the closest technical match (Hindi among 30 languages; Apache-2.0 code/weights; LoRA/full fine-tuning from about 5–10 minutes), but maintainers do not disclose training dataset details, so it fails the current provenance gate and is not approved for shipping. OpenVoice is MIT but reference-audio cloning rather than persistent fine-tuning and its documented V2 native languages omit Hindi. GPT-SoVITS documents fine-tuning but its supported language list omits Hindi. StyleTTS2 has a GPL inference dependency in the default path. See `docs/LICENSE_AUDIT.md` for evidence and decisions. Do not integrate any of these candidates yet.
