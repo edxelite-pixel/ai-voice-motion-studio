@@ -193,7 +193,7 @@ private fun StudioHome() {
                                 SubtitleGenerator.generate(pendingSpeechText.trim(), audioDuration)
                             }
                         }.getOrElse {
-                            SubtitleGenerator.generate(text, audioDuration)
+                            SubtitleGenerator.generate(pendingSpeechText.trim(), audioDuration)
                         }
                         pendingAudioUri = null
                         pendingAudioFile = null
@@ -561,7 +561,7 @@ private fun StudioHome() {
                                     tts.synthesizeToFile(speechText, Bundle(), outputFile!!, utteranceId)
                                 else ->
                                     tts.synthesizeToFile(
-                                        text.trim(),
+                                        speechText,
                                         Bundle(),
                                         outputFile!!,
                                         utteranceId
