@@ -203,3 +203,33 @@ ESPnet's task supports token_type=char as an alternative to phonemes. A project-
 - ESPnet G2P fork notice and licence: https://github.com/espnet/g2p/blob/master/FORK_NOTICE.md and https://github.com/espnet/g2p/blob/master/LICENSE.txt
 - ESPnet-ONNX setup/dependencies and VITS support: https://github.com/espnet/espnet_onnx/blob/master/setup.py and https://github.com/espnet/espnet_onnx/blob/master/docs/TTSSupported.md
 - ONNX Runtime Android Java API and licence: https://github.com/microsoft/onnxruntime/tree/main/java and https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+
+## Public pretrained neural voice candidates (2026-12-20)
+
+Scope: public pretrained TTS models with Hindi + English and a commercial-use path. This is a screening, not a legal opinion. Existing project policy remains strict: only MIT/Apache-2.0/BSD third-party code/assets with clear provenance are eligible for shipping.
+
+| Candidate | Public claims / capability | Findings against our policy | Current decision |
+|---|---|---|---|
+| Oomni Mithi Tiny | Apache-2.0 model; Hindi + English among 11 Indic languages; 2 voices; 13.2M params and 9.9 MB quantized weights; model card explicitly targets phones/small devices. Repository also contains an ONNX folder for its browser demo. | Quickstart requires espeakng-loader (bundles eSpeak NG) and phonemizer-fork; eSpeak NG is GPL-3.0-or-later and therefore not acceptable in our shipped app. Model card lists Apache/MIT upstream components but does not identify its complete speech training corpus. ONNX files are browser-demo artifacts; Android graph/operator compatibility and performance are not established. Model card admits flatter expressiveness and no published MOS/human evaluation. | **Best technical candidate for a narrow prototype, NOT approved.** Investigate whether Hindi+English can use a fully permissive custom frontend and omit GPL eSpeak/phonemizer, then audit every runtime dependency, training provenance, ONNX graph and Android benchmark. |
+| Oomni Mithi v1 Edge / v2 Flash | Apache-2.0; Hindi + English; Edge lists 39 MB weights / 46 MB with tokenizer, 10 voices; v2 Flash 199 MB / 10 voices. | Same quickstart pulls espeakng-loader and phonemizer-fork. Runtime is Python/PyTorch-oriented; no Android-ready native package verified. Full training-data provenance and transitive runtime licence audit remain incomplete. | **Not approved.** Mithi Tiny is the better size candidate to investigate first. |
+| AI4Bharat IndicF5 | MIT model card; Hindi plus 10 other Indic languages; 0.4B parameters; reference-audio + transcript conditioning for speaker style/voice; explicit permission required for voice cloning. Trained on 1,417 hours from Rasa, IndicTTS, LIMMITS and IndicVoices-R. | Source datasets include CC-BY-4.0 material (IndicVoices etc.), outside our strict MIT/Apache/BSD-only rule. Model files are gated behind acceptance/share-info flow. The full dependency chain and Android feasibility are not audited. | **Not approved under current policy.** Could be reconsidered only if dataset/derivative-model rights and commercial redistribution are explicitly clarified and policy is changed. |
+| AI4Bharat Indic Parler-TTS Pretrained | Apache-2.0 weights; Hindi + English and 19 other Indic languages; 69 speaker identities; 0.9B parameters. | Training table explicitly includes multiple CC-BY-4.0 datasets (IndicTTS, IndicVoices, IndicVoices-R, LIMMITS, Rasa). Large model is not a realistic direct Android target. Runtime/dependency closure also not audited. | **Not approved under current policy.** |
+| Bodhan AI / AI4Bharat Indic-Speak | 22 Indian languages + English, built-in contracted voices, code-mixing; public model card permits commercial use under Indic Open Model License v1.0. | Not MIT/Apache/BSD: custom licence requires attribution, same licence on derivatives, written approval for hosted API/service, and a separate commercial licence at 500M+ MAU or $250M+ annual revenue. No voice cloning. Base Llama-3.2-3B and Vocos/SNAC components need upstream review; ~3.78B parameters and not phone-sized. | **Not eligible under our current licence policy.** A commercial path exists but carries special obligations and scale triggers. |
+| Maya 2 Native | Apache-2.0 weights/code; Hindi + English; 20 built-in voices and zero-shot cloning; 2.5B params / about 5 GB BF16. | Release documentation says dataset identities, total hours, per-language composition and full training configuration are undisclosed. Its upstream component list includes Kyutai Mimi under CC-BY-4.0, outside our strict policy. Too large for direct phone inference. | **Not approved.** |
+
+### Candidate priority / next verification
+
+1. Investigate Mithi Tiny only as a small, offline Android feasibility candidate. First inspect its exact source and ONNX files; identify whether the Hindi/English frontend can be replaced without GPL eSpeak or phonemizer-fork; resolve training corpus provenance with the authors; then pin and scan all dependencies. No integration until these gates pass.
+2. Keep IndicF5 as a reference-audio voice-adaptation quality benchmark only if its data licensing can be cleared; do not bundle now.
+3. Do not spend Android integration effort on 0.9B–3.78B models without a clear mobile runtime and memory strategy.
+4. Preserve current rule: a model card's single SPDX field does not automatically clear training data, voice recordings, tokenizer, decoder, base model or runtime.
+
+Sources:
+- Mithi Tiny model card, size, licence, dependencies, limitations and ONNX folder: https://huggingface.co/Oomni/mithi-tiny
+- Mithi v2 Flash model card and dependency list: https://huggingface.co/Oomni/mithi-v2-flash
+- eSpeak NG GPL licence: https://github.com/espeak-ng/espeak-ng
+- IndicF5 model card and consent terms: https://huggingface.co/ai4bharat/IndicF5
+- IndicVoices dataset licence: https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Indic Parler-TTS model card and training dataset licence table: https://huggingface.co/ai4bharat/indic-parler-tts-pretrained
+- Indic-Speak model card and Indic Open Model License terms: https://huggingface.co/bodhan-ai/indic-speak
+- Maya 2 Native model card, dataset disclosure and component licences: https://huggingface.co/Infinix-ai/maya2-native
