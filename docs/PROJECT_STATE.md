@@ -166,3 +166,14 @@ The installed Android TTS provider and its voices are third-party components gov
 - A narrow Hindi + English build appears compatible with the project policy: Apache-2.0 core/C ABI, hand-written Apache-2.0 Hindi data and BSD-2-Clause CMUdict-derived English lexicon. Build without default features and explicitly include only `embed-en-us,embed-hi`; do not include the optional Misaki/Kokoro dictionaries or CC-BY-SA language packs.
 - The C ABI builds as `cdylib`/ `staticlib`, making Android JNI integration plausible. No NDK build, JNI bridge, ABI packaging, Android runtime or pronunciation QA has been completed.
 - Next step: create an isolated arm64-v8a native build prototype with a pinned upstream revision and golden Hindi/English text tests. This is a G2P frontend only; a compatible, commercially clear TTS training/inference engine is still needed.
+
+
+### Isolated uccharan Android ARM64 prototype started (2026-12-20)
+
+- Created branch `prototype/uccharan-android-arm64`; no production app source or Gradle dependency was changed.
+- Added a reproducible CI workflow pinned to uccharan v1.2.2 commit `115092916e32e6c039ed80592dc710311d0654f0`, Android NDK 27.2.12479018 and API 23.
+- Build explicitly disables default features and enables only `embed-en-us,embed-hi`; the optional Misaki/Kokoro dictionary and all other language packs are excluded.
+- Added a host C ABI smoke test for Hindi and English and CI packaging for the arm64-v8a shared library, public header, upstream licence notices and Cargo dependency tree.
+- Initial workflow run #2 is in progress. No Android binary has been verified or integrated yet. Next gate is CI success, then inspect the dependency artifact and build a minimal JNI/device test harness before considering integration.
+- Prototype branch: https://github.com/edxelite-pixel/ai-voice-motion-studio/tree/prototype/uccharan-android-arm64
+- Workflow: https://github.com/edxelite-pixel/ai-voice-motion-studio/actions/runs/50622550633
