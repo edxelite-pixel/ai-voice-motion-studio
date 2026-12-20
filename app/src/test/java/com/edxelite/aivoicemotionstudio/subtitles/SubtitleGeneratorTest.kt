@@ -37,4 +37,9 @@ class SubtitleGeneratorTest {
     fun rejectsZeroDuration() {
         SubtitleGenerator.generate("Hello", 0)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsAudioTooShortToGiveEveryCuePositiveDuration() {
+        SubtitleGenerator.generate("One. Two.", 1)
+    }
 }
