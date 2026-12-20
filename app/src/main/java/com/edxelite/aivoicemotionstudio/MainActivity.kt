@@ -357,6 +357,7 @@ private fun StudioHome() {
     }
 
     DisposableEffect(tts) {
+        var disposed = false
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onBeginSynthesis(
                 utteranceId: String?,
@@ -380,6 +381,7 @@ private fun StudioHome() {
 
             override fun onStart(utteranceId: String?) {
                 mainHandler.post {
+                    if (disposed) return@post
                     speaking = true
                     ttsStatus = "Awaaz chal rahi hai..."
                 }
@@ -387,6 +389,7 @@ private fun StudioHome() {
 
             override fun onDone(utteranceId: String?) {
                 mainHandler.post {
+                    if (disposed) return@post
                     speaking = false
                     ttsStatus = "Speech complete."
                     if (generating) {
@@ -511,6 +514,7 @@ private fun StudioHome() {
             @Deprecated("Deprecated in Android API")
             override fun onError(utteranceId: String?) {
                 mainHandler.post {
+                    if (disposed) return@post
                     speaking = false
                     ttsStatus = "Speech/audio generate nahi ho payi. Phone ki voice settings check karo."
                     if (generating) {
@@ -535,6 +539,7 @@ private fun StudioHome() {
 
             override fun onError(utteranceId: String?, errorCode: Int) {
                 mainHandler.post {
+                    if (disposed) return@post
                     speaking = false
                     ttsStatus = "Speech/audio error (" + errorCode + "). Phone ki voice settings check karo."
                     if (generating) {
@@ -558,7 +563,16 @@ private fun StudioHome() {
             }
         })
         onDispose {
+            disposed = true
             tts.stop()
+            runCatching { pendingAudioDescriptor?.close() }
+            pendingAudioDescriptor = null
+            pendingAudioUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+            pendingAudioFile?.let { runCatching { it.delete() } }
+            pendingAudioUri = null
+            pendingAudioFile = null
+            pendingAudioName = null
+            pendingSpeechText = ""
             tts.shutdown()
             audioPlayer?.release()
         }
