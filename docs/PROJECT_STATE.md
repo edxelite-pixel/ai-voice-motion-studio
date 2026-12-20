@@ -86,3 +86,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Maya 2 Native is Apache-2.0 and supports Hindi/English with built-in voices, but is approximately 5 GB BF16 / 2.5B parameters, does not disclose dataset identities/composition, and lists an upstream CC-BY-4.0 Mimi component. Not approved.
 - No candidate has yet passed all our gates. Next technical investigation should focus narrowly on Mithi Tiny's source/ONNX path and whether the GPL eSpeak frontend can be fully replaced; no model/runtime was added to Android.
 - See docs/LICENSE_AUDIT.md for source links, detailed decisions and next checks.
+
+
+### Mithi Tiny ONNX/frontend follow-up (2026-12-20)
+
+- Inspected the public Hugging Face repository listing: its `onnx/` folder is explicitly described as compressed browser-demo files and contains multiple graphs (decoder, reader, word encoder, writer KV/memory) plus SentencePiece/mapping/voice/runtime metadata. This is not a single Android-ready model package.
+- The published Tiny setup requires `espeakng-loader` and `phonemizer-fork`; eSpeak NG is GPL-3.0-or-later and remains a policy blocker. Mithi v2 Flash source independently shows eSpeak G2P used for non-English languages and as an English fallback, but the Tiny `run.py` source was not available in readable form during this pass, so Tiny's exact call graph remains unverified.
+- ONNX Android compatibility, graph operators, preprocessing parity, memory, latency and output quality have not been tested. The model card does not provide a complete speech-training corpus/speaker-rights manifest.
+- **Decision: Mithi Tiny remains research-only and is not approved for shipping or Android integration.** No model or ONNX runtime was added to the app. See `docs/LICENSE_AUDIT.md` for the exact artifact inventory, dependency findings and remaining verification gates.
