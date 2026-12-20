@@ -440,3 +440,25 @@ Sources inspected:
 - Pocket TTS Hindi demonstrates a compact Hindi prompt-cloning architecture, but its CC-BY model weights and Hindi-only coverage make it unsuitable under the current product policy.
 - The cleanest remaining path is still an independently authored frontend plus a permissively licensed training/inference stack trained from scratch only on the consenting user's own recordings and transcripts. This is a research path, not yet a selected implementation.
 - Do not begin the My Voice production UI or add model/runtime dependencies until a minimal dependency closure, training compute requirement, export route and Android inference benchmark are verified.
+
+
+### uccharan native C ABI and Hindi/English data closure (2026-12-20)
+
+A deeper source-level pass found a useful narrower configuration that avoids the optional language assets which carry incompatible or uncertain provenance.
+
+- The upstream workspace and core crate declare Apache-2.0. The `uccharan-capi` crate builds both `cdylib` and `staticlib`, publishes a C header, and depends on the core crate with `default-features = false`. This gives us a plausible Rust-to-Kotlin/JNI integration boundary without shipping the Python runtime.
+- The C API's default feature set enables `embed-kokoro`; do **not** use upstream defaults. A minimal build should explicitly use `--no-default-features --features embed-en-us,embed-hi` (verify the exact cargo feature invocation in a prototype). This excludes the optional Misaki/Kokoro dictionaries whose original dictionary sources are not documented by Misaki.
+- Upstream `DATA_LICENSES.md` identifies the built-in Hindi exception/romanized-Hindi data as hand-written and Apache-2.0. The English US/GB lexicons are CMUdict-derived under BSD-2-Clause plus project-authored Apache-2.0 additions. These are compatible with our current MIT/Apache/BSD policy, subject to preserving the CMUdict notice.
+- The Hindi core frontend is source code authored in the uccharan repository; it implements Devanagari parsing, schwa deletion, stress and allophonic choices. Its "compatible" mode intentionally reproduces conventions learned by eSpeak-trained voices, but the Hindi data row itself is hand-written. Prefer its improved mode for a future clean-room voice-training frontend and test it carefully with native Hindi speakers.
+- Exclude the optional `xlit-*` and `wikipron-*` packs (CC-BY-SA-4.0), all other optional language data packs whose entries include CC-BY/Unicode-licensed sources, the optional online download feature, and the optional Python/WASM bindings from the Android product.
+- The repository NOTICE says some other language word tables/models were produced from eSpeak NG output. The narrow Hindi + English configuration above does not need those other-language packs. This audit treats that as a feature-scoping result, not a blanket clearance of the entire uccharan repository.
+- The upstream C ABI and Rust crate have not yet been built with the Android NDK in our CI, and no JNI bridge, Android ABI packaging, runtime memory/latency, or Hindi/English pronunciation test has been performed. The C ABI source is a candidate integration surface, not a verified Android artifact.
+- **Decision: uccharan is now a stronger G2P/frontend prototype candidate for Hindi + English, but is not yet approved for app integration.** Next gate: pin an upstream commit/release, build only the minimal C ABI for arm64-v8a in a separate CI prototype, inspect the generated native dependency list, run Hindi/English golden-text tests, and confirm the improved-mode output is suitable for the selected from-scratch TTS training recipe.
+
+Sources inspected:
+- https://github.com/cB-Sigma/uccharan/blob/main/crates/uccharan/Cargo.toml
+- https://github.com/cB-Sigma/uccharan/blob/main/crates/uccharan-capi/Cargo.toml
+- https://github.com/cB-Sigma/uccharan/blob/main/crates/uccharan-capi/include/uccharan.h
+- https://github.com/cB-Sigma/uccharan/blob/main/crates/uccharan/src/hi/mod.rs
+- https://github.com/cB-Sigma/uccharan/blob/main/DATA_LICENSES.md
+- https://github.com/cB-Sigma/uccharan/blob/main/NOTICE
