@@ -467,3 +467,8 @@ This is a stronger option than trying to clear generic ESPnet's full NumPy/SciPy
 5. Only after PyTorch 2.11.0 typing shim, wheel SBOM and retained dependency licences pass, create an isolated environment and run an actual VITS forward/backward/optimizer smoke test.
 
 No package was installed, no environment created, no model trained/exported, no source patch committed, and no Android app code changed in this pass.
+
+
+## Narrow VITS import and training-harness audit — 2026-12-20
+
+See `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`. The key architectural result is that the generic GAN-TTS task registry and recipe/trainer/data stack can be bypassed: use the VITS model blocks with a first-party compact training loop and WAV-only Torch Dataset/collator. This does not yet clear direct model imports: monotonic alignment (NumPy/Numba), HiFi-GAN MelSpectrogramLoss, Conformer/legacy helpers and device helpers still need exact pinned-commit tracing and replacement/parity tests. Current upstream source pages were used to map structure; pinned-release verification remains a gate. No package install, environment, training, Android change or APK build occurred.
