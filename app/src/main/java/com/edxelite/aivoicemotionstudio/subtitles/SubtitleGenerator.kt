@@ -7,6 +7,24 @@ data class SpeechRange(
 )
 
 object SubtitleGenerator {
+    /**
+     * Prefers provider-supplied speech ranges, then falls back to estimated timing.
+     * Returns no cues rather than throwing when neither strategy can create valid ranges.
+     */
+    fun generateBestEffort(
+        text: String,
+        durationMs: Long,
+        sampleRateInHz: Int,
+        ranges: List<SpeechRange>
+    ): List<SubtitleCue> {
+        if (ranges.isNotEmpty() && sampleRateInHz > 0) {
+            runCatching {
+                generateFromRanges(text, durationMs, sampleRateInHz, ranges)
+            }.getOrNull()?.let { return it }
+        }
+        return runCatching { generate(text, durationMs) }.getOrDefault(emptyList())
+    }
+
     private const val MAX_WORDS_PER_CUE = 10
 
     fun generate(text: String, durationMs: Long): List<SubtitleCue> {
