@@ -233,3 +233,28 @@ Sources:
 - Indic Parler-TTS model card and training dataset licence table: https://huggingface.co/ai4bharat/indic-parler-tts-pretrained
 - Indic-Speak model card and Indic Open Model License terms: https://huggingface.co/bodhan-ai/indic-speak
 - Maya 2 Native model card, dataset disclosure and component licences: https://huggingface.co/Infinix-ai/maya2-native
+
+
+## Mithi Tiny source and ONNX artifact inspection (2026-12-20)
+
+### Repository facts verified
+
+- The Hugging Face repository currently contains `run.py` (about 357 kB), `config.json`, `chars.json`, compressed Safetensors weights, and an `onnx/` directory. The repository's ONNX directory is explicitly labelled **“Browser demo files (compressed)”**.
+- The ONNX directory contains `decoder.onnx.gz`, `reader.onnx.gz`, `word_encoder.onnx.gz`, `writer_kv.onnx.gz`, `writer_mem.onnx.gz`, plus `depth.bin.gz`, `depth.json`, `files.json`, `mithi.json`, `old2new.npy.gz`, `spiece.model.gz`, and `voices.json`. This is a multi-graph pipeline with accompanying tokenizer/runtime constants, not a single ready-made Android model file.
+- The model card's install instructions explicitly require `espeakng-loader` and `phonemizer-fork`, and say the former bundles eSpeak NG. eSpeak NG is GPL-3.0-or-later, which is prohibited by our app's distribution policy. The model card also states that pip-installed packages retain their own licences.
+- As a cross-check of the same Mithi family, the publicly inspectable Mithi v2 Flash `run.py` frontend initializes `misaki.espeak.EspeakG2P` for every non-English language, and English uses Misaki G2P with an eSpeak fallback. This confirms that eSpeak is not merely an optional unrelated package in that family. **However, the Mithi Tiny `run.py` file itself could not be retrieved as readable source in this review**, so do not claim its exact per-language call graph is fully audited yet.
+
+### Android and licence decision
+
+- ONNX files existing in the repository do **not** establish Android readiness. We have not inspected the actual graph operator set, dynamic-shape requirements, external tensor references, quantization format, Java/Kotlin preprocessing/postprocessing, or Android CPU/NNAPI execution. No Android Runtime test has been performed.
+- The browser-demo bundle includes SentencePiece and other mapping/runtime assets; these must be treated as separate dependencies/data assets and audited before reuse. A browser bundle is not evidence that the same preprocessing code is portable to Android.
+- A custom permissive frontend might remove the eSpeak/phonemizer dependency only if the model's expected phoneme vocabulary and training-time input representation can be reproduced without importing GPL code or data. That is unproven and could affect Hindi pronunciation/quality.
+- The model card lists upstream components (Maya2-native, Kokoro-82M, indic-bert, Maya normaliser and Misaki), but does not disclose the complete speech training corpus, dataset versions, speaker/voice source rights, or a complete reproducible training-data manifest. The Apache-2.0 model card alone does not close that gap.
+
+**Decision remains: NOT APPROVED for shipping or Android integration.** Keep Mithi Tiny as a research-only candidate. Next gates are: obtain readable/pinned Tiny source; establish exact Hindi and English frontend paths; obtain written training-corpus and voice-data provenance from the authors; audit the full frontend/runtime dependency closure; inspect ONNX graph metadata and operators; and run a reproducible Android benchmark. No model files or ONNX runtime have been added to the Android app.
+
+Sources:
+- Mithi Tiny repository files and browser-demo ONNX directory: https://huggingface.co/Oomni/mithi-tiny/tree/main and https://huggingface.co/Oomni/mithi-tiny/tree/main/onnx
+- Mithi Tiny README and setup dependencies: https://huggingface.co/Oomni/mithi-tiny/blob/main/README.md
+- Mithi v2 Flash source frontend cross-check: https://huggingface.co/Oomni/mithi-v2-flash/blob/main/run.py
+- eSpeak NG licence: https://github.com/espeak-ng/espeak-ng
