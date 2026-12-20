@@ -328,3 +328,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Generic ESPnet dataset/preprocessor/collator import NumPy/SciPy/SoundFile/librosa/Omni-IO. A custom WAV-only Torch Dataset/collator could bypass them and avoid NumPy/SciPy entirely in the VITS experiment.
 - This is a promising conditional route but needs a complete import graph, alignment tests, WAV loader, exact PyTorch 2.11.0 shim test and wheel SBOM. No packages installed, no model trained, no code fork committed, no Android changes.
 - Full detail: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
+
+
+### Narrow VITS training-harness audit — 2026-12-20
+
+- New source-structure audit: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- Positive: generic ESPnet GAN-TTS task registration, recipe runner, generic trainer, dataset, preprocessor and collator can be bypassed with a first-party compact VITS GAN training loop and WAV-only Torch Dataset/collator.
+- Remaining model import blockers: NumPy/Numba monotonic alignment, HiFi-GAN MelSpectrogramLoss, Conformer/legacy helpers and device helpers. These still require exact pinned-commit import tracing and tests.
+- Important correction: the earlier section describing FileLock 3.18.0 as a blanket blocker is superseded by the later FileLock 4.0.9 MIT candidate assessment. Candidate only; exact artifact/hash and regression verification remain open. The Python 3.13 stdlib shim remains a candidate, not approved.
+- Current upstream source structure was used for this architectural map; exact ESPnet release commit `15aec4e0a7f64609f16198e93c31345346e4c06c` verification remains mandatory before patching.
+- No packages installed, environment created, model trained/exported, Android code changed, or APK build triggered.
