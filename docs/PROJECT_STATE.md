@@ -221,3 +221,6 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Follow-up: verified ESPnet-ONNX has an explicit VITS exporter adapter and documents VITS as supported. Export is driven from an ESPnet Text2Speech inference object. This makes the VITS-to-ONNX route technically plausible, but a custom Hindi/English graph export and Android device benchmark remain untested. See `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
+
+
+- Exporter packaging follow-up: the MIT ESPnet-ONNX source declares mandatory `g2p-en`, `jamo`, and `espnet_tts_frontend` dependencies. The selected char-token route may not need them at runtime, but the normal install pulls them. `espnet_tts_frontend` PyPI metadata now advertises Apache-2.0 while its reviewed GitHub source has no LICENSE file; treat it as unresolved and avoid installing it solely for metadata. A `--no-deps`/narrow exporter path is only a candidate after import tracing. Details in `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
