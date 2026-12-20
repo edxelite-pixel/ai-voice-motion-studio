@@ -320,3 +320,8 @@ No model passed every mandatory gate. The strongest Android technical reference 
 Mithi models are small and phone-oriented but quick-start runtime pulls eSpeak NG / phonemizer dependencies and training-data rights are not fully itemized. Suzune and Goonj derive from Kokoro; Goonj additionally uses ElevenLabs persona references and Fish Audio S2 Pro synthetic speech, so commercial training-audio rights are not cleared. Maya 2 and Swan support cloning but are too large for ordinary Android phones and have CC-BY / undisclosed provenance issues. Other candidates fail language, data licence, model size, or Android proof. Full candidate-by-candidate matrix and sources: docs/MODEL_SWEEP_2026-12-20.md.
 
 This was a broad public-catalog sweep, not a guarantee that every internet model was enumerated. No Android code, dependencies, training environment or APK changed.
+
+
+### ESPnet VITS import-surface follow-up (2026-12-20)
+
+A second static audit of the pinned ESPnet and ESPnet-ONNX sources confirms that both the training task and exporter eagerly import unrelated model families. ESPnet's `GANTTSTask` imports JETS and JointText2Wav even when the config selects VITS. ESPnet-ONNX package initializers import ASR + TTS, its TTS registry imports multiple TTS/vocoder families, and the VITS adapter imports a helper from the ASR exporter. The VITS ONNX graph also uses `torch._check` with opset-18/dynamo export, so Android operator support remains unverified. This strengthens the case for import tracing before any installation; it does not yet justify a custom fork or vendored exporter. No packages installed, no code vendored, no training, no Android change. See `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md` for exact pinned files and findings.
