@@ -17,12 +17,14 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -89,8 +93,12 @@ private fun StudioHome() {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var text by rememberSaveable { mutableStateOf("") }
-    var language by rememberSaveable { mutableStateOf("Hindi") }
-    var speed by rememberSaveable { mutableFloatStateOf(1f) }
+    val settings = remember(context) { context.getSharedPreferences("studio_settings", android.content.Context.MODE_PRIVATE) }
+    var language by rememberSaveable { mutableStateOf(settings.getString("language", "Hindi") ?: "Hindi") }
+    var speed by rememberSaveable { mutableFloatStateOf(settings.getFloat("speech_speed", 1f).coerceIn(0.7f, 1.3f)) }
+    var availableVoices by remember { mutableStateOf(emptyList<Voice>()) }
+    var selectedVoiceName by rememberSaveable { mutableStateOf(settings.getString("voice_name", "") ?: "") }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     var commaPause by rememberSaveable { mutableIntStateOf(220) }
     var sentencePause by rememberSaveable { mutableIntStateOf(300) }
@@ -237,34 +245,43 @@ private fun StudioHome() {
         }
     }
 
-    LaunchedEffect(ttsInitialized, language, speed) {
+    LaunchedEffect(ttsInitialized, language) {
         if (ttsInitialized) {
             ttsReady = false
             tts.stop()
-            val requestedLocale = if (language == "Hindi") {
-                Locale.forLanguageTag("hi-IN")
-            } else {
-                Locale.forLanguageTag("en-US")
-            }
-            val offlineVoice = tts.voices.orEmpty()
-                .filter {
-                    it.locale.language == requestedLocale.language &&
-                        !it.isNetworkConnectionRequired
-                }
-                .minByOrNull {
-                    if (it.locale.country == requestedLocale.country) 0 else 1
-                }
-
-            if (offlineVoice != null) {
-                tts.voice = offlineVoice
+            val requestedLocale = if (language == "Hindi") Locale.forLanguageTag("hi-IN")
+                else Locale.forLanguageTag("en-US")
+            val matchingVoices = tts.voices.orEmpty()
+                .filter { it.locale.language == requestedLocale.language && !it.isNetworkConnectionRequired }
+                .sortedWith(
+                    compareBy<Voice> { if (it.locale.country == requestedLocale.country) 0 else 1 }
+                        .thenBy { it.name.lowercase(Locale.ROOT) }
+                )
+            availableVoices = matchingVoices
+            val selected = matchingVoices.firstOrNull { it.name == selectedVoiceName }
+                ?: matchingVoices.firstOrNull()
+            if (selected != null) {
+                selectedVoiceName = selected.name
+                tts.voice = selected
                 tts.setSpeechRate(speed)
                 ttsReady = true
-                val voiceName = offlineVoice.name
-                ttsStatus = "Offline " + language + " voice ready: " + voiceName
+                ttsStatus = "Offline " + language + " voice ready: " + selected.name
             } else {
+                selectedVoiceName = ""
                 ttsStatus = "Is language ki offline voice phone mein installed nahi hai. Android Settings mein Text-to-speech voice download karo."
             }
         }
+    }
+
+    LaunchedEffect(speed, ttsInitialized) {
+        if (ttsInitialized) tts.setSpeechRate(speed)
+    }
+
+    LaunchedEffect(language, speed, selectedVoiceName) {
+        settings.edit().putString("language", language)
+            .putFloat("speech_speed", speed)
+            .putString("voice_name", selectedVoiceName)
+            .apply()
     }
 
     val writeSubtitle: (Uri?) -> Unit = { uri ->
@@ -364,6 +381,56 @@ private fun StudioHome() {
                         ttsStatus,
                         color = if (ttsReady) MaterialTheme.colorScheme.secondary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text("Installed offline voice", style = MaterialTheme.typography.titleSmall)
+                    Box {
+                        OutlinedButton(
+                            enabled = availableVoices.isNotEmpty() && !speaking && !generating,
+                            onClick = { voiceMenuExpanded = true }
+                        ) {
+                            Text(availableVoices.firstOrNull { it.name == selectedVoiceName }?.let {
+                                it.name + " (" + it.locale.displayName + ")"
+                            } ?: "No offline voice available")
+                        }
+                        DropdownMenu(
+                            expanded = voiceMenuExpanded,
+                            onDismissRequest = { voiceMenuExpanded = false }
+                        ) {
+                            availableVoices.forEach { voice ->
+                                DropdownMenuItem(
+                                    text = { Text(voice.name + " • " + voice.locale.displayName) },
+                                    onClick = {
+                                        voiceMenuExpanded = false
+                                        tts.stop()
+                                        val result = tts.setVoice(voice)
+                                        if (result == TextToSpeech.SUCCESS) {
+                                            selectedVoiceName = voice.name
+                                            ttsReady = true
+                                            ttsStatus = "Selected offline voice: " + voice.name
+                                        } else {
+                                            ttsStatus = "Ye voice select nahi ho payi."
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        enabled = ttsReady && !speaking && !generating,
+                        onClick = {
+                            val sample = if (language == "Hindi")
+                                "नमस्ते! यह आपकी चुनी हुई हिंदी आवाज़ का नमूना है।"
+                            else "Hello! This is a preview of your selected English voice."
+                            val result = tts.speak(sample, TextToSpeech.QUEUE_FLUSH, Bundle(), "voice-preview")
+                            ttsStatus = if (result == TextToSpeech.SUCCESS)
+                                "Selected voice preview chal raha hai..."
+                            else "Voice preview start nahi ho paya."
+                        }
+                    ) { Text("Preview voice") }
+                    Text(
+                        "Voice ka naam Android TTS provider deta hai. Male/Female label tabhi dikhaya ja sakta hai jab provider reliable gender metadata de; app naam se gender guess nahi karti.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
