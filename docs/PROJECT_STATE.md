@@ -224,3 +224,6 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Exporter packaging follow-up: the MIT ESPnet-ONNX source declares mandatory `g2p-en`, `jamo`, and `espnet_tts_frontend` dependencies. The selected char-token route may not need them at runtime, but the normal install pulls them. `espnet_tts_frontend` PyPI metadata now advertises Apache-2.0 while its reviewed GitHub source has no LICENSE file; treat it as unresolved and avoid installing it solely for metadata. A `--no-deps`/narrow exporter path is only a candidate after import tracing. Details in `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
+
+
+- Exporter import-surface follow-up: static source inspection found eager imports of ASR + all TTS model families in ESPnet-ONNX package initializers. A plain `--no-deps` install may not be enough; the clean test must attempt VITS-only import with optional packages absent. If imports still pull unrelated modules, use a narrowly vendored MIT VITS exporter subset with notices, not the broad exporter package. Android ONNX opset/operator compatibility remains unproven. Full details in the minimal dependency audit.
