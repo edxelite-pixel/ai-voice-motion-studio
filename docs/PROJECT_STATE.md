@@ -41,8 +41,8 @@ The installed Android TTS provider and its voices are third-party components gov
 ## Next work, in order
 
 1. Keep the installed Android provider mode as a temporary compatibility/testing path; verify its user-facing generation feedback and file lifecycle.
-2. Research and shortlist personal voice training/cloning stacks for Android under the strict license gate before implementing the My Voice training pipeline.
-3. Research and shortlist a separately licensed bundled offline Hindi + English general TTS engine and voices; no candidate is approved until the full asset/runtime audit passes.
+2. Personal voice candidate audit (2026-12-20): VoxCPM2 is the closest technical match (Hindi among 30 languages; Apache-2.0 code/weights; LoRA/full fine-tuning from about 5–10 minutes), but maintainers do not disclose training dataset details, so it fails the current provenance gate and is not approved for shipping. OpenVoice is MIT but reference-audio cloning rather than persistent fine-tuning and its documented V2 native languages omit Hindi. GPT-SoVITS documents fine-tuning but its supported language list omits Hindi. StyleTTS2 has a GPL inference dependency in the default path. See `docs/LICENSE_AUDIT.md` for evidence and decisions. Do not integrate any of these candidates yet.
+3. Continue searching for a Hindi-capable, fully provenance-cleared training stack. Evaluate an offline desktop preparation/training workflow with local Android model import as a feasibility path; direct 2B-model training on ordinary phones is not a realistic baseline.
 4. Design the My Voice UI and data flow after the technical feasibility and licence audit; keep recording data local and consent-gated.
 5. Add a real local history and batch workflow after the single-file flow is stable.
 6. Revisit accurate subtitle alignment later; do not describe current SRT/VTT timing as exact.
