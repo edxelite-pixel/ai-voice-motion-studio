@@ -135,6 +135,7 @@ private fun StudioHome() {
     var batchIndex by remember { mutableIntStateOf(0) }
     var batchCompleted by remember { mutableIntStateOf(0) }
     var batchRunning by remember { mutableStateOf(false) }
+    var stopBatchAfterCurrent by remember { mutableStateOf(false) }
     var batchFileStamp by remember { mutableStateOf("") }
     var pendingAudioLanguage by remember { mutableStateOf(language) }
     var batchAudioParts by remember { mutableStateOf(emptyList<BatchAudioPart>()) }
@@ -459,10 +460,17 @@ private fun StudioHome() {
                         if (batchRunning) {
                             batchCompleted += 1
                             batchIndex += 1
-                            if (batchIndex < batchQueue.size) {
+                            if (stopBatchAfterCurrent) {
+                                stopBatchAfterCurrent = false
+                                batchRunning = false
+                                tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                                tts.setSpeechRate(speed)
+                                ttsStatus = "Batch roki gayi: $batchCompleted/${batchQueue.size} WAV files save hui."
+                            } else if (batchIndex < batchQueue.size) {
                                 mainHandler.post { latestStartNextBatchItem.value.invoke() }
                             } else {
                                 batchRunning = false
+                                stopBatchAfterCurrent = false
                                 tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
                                 tts.setSpeechRate(speed)
                                 ttsStatus = "Batch complete: $batchCompleted/${batchQueue.size} alag WAV files save hui."
@@ -903,6 +911,13 @@ private fun StudioHome() {
                 initialVoiceName = selectedVoiceName,
                 enabled = ttsReady && !speaking && !generating,
                 running = batchRunning,
+                stopAfterCurrentPending = stopBatchAfterCurrent,
+                onStopAfterCurrent = {
+                    if (batchRunning && !stopBatchAfterCurrent) {
+                        stopBatchAfterCurrent = true
+                        ttsStatus = "Current segment save hone ke baad batch ruk jayegi."
+                    }
+                },
                 completed = batchCompleted,
                 total = batchQueue.size,
                 mergeAvailable = batchCompleted == batchQueue.size &&
@@ -921,6 +936,7 @@ private fun StudioHome() {
                     batchQueue = items
                     batchIndex = 0
                     batchCompleted = 0
+                    stopBatchAfterCurrent = false
                     batchAudioParts = emptyList()
                     batchMergeMessage = null
                     batchFileStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

@@ -46,6 +46,8 @@ fun BatchGenerationCard(
     initialVoiceName: String,
     enabled: Boolean,
     running: Boolean,
+    stopAfterCurrentPending: Boolean,
+    onStopAfterCurrent: () -> Unit,
     completed: Int,
     total: Int,
     mergeAvailable: Boolean,
@@ -215,6 +217,15 @@ fun BatchGenerationCard(
             }
             if (running || completed > 0) {
                 Text("Generated: $completed / $total", style = MaterialTheme.typography.bodySmall)
+            }
+            if (running) {
+                OutlinedButton(
+                    onClick = onStopAfterCurrent,
+                    enabled = !stopAfterCurrentPending,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (stopAfterCurrentPending) "Current segment ke baad batch rukegi..." else "Stop after current segment")
+                }
             }
             mergeMessage?.let {
                 Text(it, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
