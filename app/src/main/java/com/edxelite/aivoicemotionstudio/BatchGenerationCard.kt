@@ -68,7 +68,10 @@ fun BatchGenerationCard(
     var expandedVoiceIndex by remember { mutableIntStateOf(-1) }
 
     fun rebuildItems(source: String, mode: BatchSplitMode, previous: List<BatchSpeechItem>) {
-        val parts = splitBatchText(source, mode)
+        val parts = when (mode) {
+            BatchSplitMode.PARAGRAPHS -> BatchTextSplitter.paragraphs(source)
+            BatchSplitMode.LINES -> BatchTextSplitter.lines(source)
+        }
         items = parts.mapIndexed { index, part ->
             BatchSpeechItem(
                 text = part,
@@ -251,14 +254,6 @@ fun BatchGenerationCard(
     }
 }
 
-private fun splitBatchText(source: String, mode: BatchSplitMode): List<String> {
-    val normalized = source.replace("\r\n", "\n").replace('\r', '\n')
-    val parts = when (mode) {
-        BatchSplitMode.PARAGRAPHS -> normalized.split(Regex("\\n[\\t ]*\\n+"))
-        BatchSplitMode.LINES -> normalized.lineSequence().toList()
-    }
-    return parts.map { it.trim() }.filter { it.isNotEmpty() }
-}
 
 private fun batchVoiceLabel(voice: Voice): String {
     val language = when (voice.locale.language) {
