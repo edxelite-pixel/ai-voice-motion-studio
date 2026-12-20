@@ -169,3 +169,16 @@ Keep ESPnet + custom frontend + ONNX Runtime as a **conditional clean-room exper
 - ONNX Runtime mobile deployment and benchmarking guidance: https://onnxruntime.ai/docs/tutorials/mobile/
 - ONNX Runtime Android NDK/AAR build and R8 guidance: https://onnxruntime.ai/docs/build/android.html
 - ONNX Runtime Java API: https://onnxruntime.ai/docs/get-started/with-java.html
+
+
+### Export-tool licence and current ESPnet packaging note
+
+- The ESPnet-ONNX repository declares MIT in its README and includes an MIT licence. Its TTS exporter is documented, but this does not clear the separate ESPnet training/frontend dependency closure.
+- Current ESPnet upstream packaging separates core inference installation from training: training uses the `train` extra and TTS uses the `tts` extra. Its current project metadata specifies Python 3.12–3.13. This is materially different from the older pinned recipe reviewed earlier, so do not combine dependency assumptions from different ESPnet revisions.
+- The current official installation guide identifies training extras such as Lightning, TensorBoard, W&B, torch_optimizer, matplotlib and Dask, and task-specific TTS dependencies. Each exact pinned package and transitive dependency still needs a licence inventory; do not install `all` as a shortcut.
+- Decision: treat ESPnet-ONNX's MIT exporter licence as a positive component finding only. The exact pinned training + TTS + exporter environment remains **not cleared** until its lockfile/SBOM and every dependency licence are reviewed.
+
+References:
+- ESPnet-ONNX README and MIT notice: https://github.com/espnet/espnet_onnx
+- ESPnet current installation/dependency groups: https://espnet.github.io/espnet/installation.html
+- ESPnet current package metadata: https://github.com/espnet/espnet/blob/master/pyproject.toml
