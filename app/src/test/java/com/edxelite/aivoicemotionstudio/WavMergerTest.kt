@@ -10,28 +10,28 @@ import org.junit.Test
 class WavMergerTest {
     @Test
     fun mergesMonoFilesInOrderAndInserts250MsSilence() {
-        val first = wavFile(sampleRate = 1_000, channels = 1, samples = listOf(1_000, -1_000))
-        val second = wavFile(sampleRate = 1_000, channels = 1, samples = listOf(2_000))
+        val first = wavFile(sampleRate = 8_000, channels = 1, samples = listOf(1_000, -1_000))
+        val second = wavFile(sampleRate = 8_000, channels = 1, samples = listOf(2_000))
         val output = tempWav()
 
         merge(listOf(first, second), output)
 
         val parsed = readWav(output)
-        assertEquals(1_000L, parsed.sampleRate)
+        assertEquals(8_000L, parsed.sampleRate)
         assertEquals(1, parsed.channels)
-        assertEquals(253, parsed.samples.size)
+        assertEquals(2_003, parsed.samples.size)
         assertEquals(1_000, parsed.samples[0])
         assertEquals(-1_000, parsed.samples[1])
         assertEquals(0, parsed.samples[2])
-        assertEquals(0, parsed.samples[251])
-        assertEquals(2_000, parsed.samples[252])
+        assertEquals(0, parsed.samples[2_001])
+        assertEquals(2_000, parsed.samples[2_002])
     }
 
     @Test
     fun downmixesStereoAndResamplesToFirstSegmentsRate() {
-        val first = wavFile(sampleRate = 1_000, channels = 1, samples = listOf(10))
+        val first = wavFile(sampleRate = 8_000, channels = 1, samples = listOf(10))
         val second = wavFile(
-            sampleRate = 2_000,
+            sampleRate = 16_000,
             channels = 2,
             samples = listOf(1_000, 3_000, 2_000, 4_000, 3_000, 5_000, 4_000, 6_000)
         )
@@ -40,18 +40,18 @@ class WavMergerTest {
         merge(listOf(first, second), output)
 
         val parsed = readWav(output)
-        assertEquals(1_000L, parsed.sampleRate)
+        assertEquals(8_000L, parsed.sampleRate)
         assertEquals(1, parsed.channels)
-        assertEquals(253, parsed.samples.size)
+        assertEquals(2_003, parsed.samples.size)
         assertEquals(10, parsed.samples[0])
         assertEquals(0, parsed.samples[1])
-        assertEquals(2_000, parsed.samples[251])
-        assertEquals(4_000, parsed.samples[252])
+        assertEquals(2_000, parsed.samples[2_001])
+        assertEquals(4_000, parsed.samples[2_002])
     }
 
     @Test
     fun rejectsMalformedWavInput() {
-        val first = wavFile(sampleRate = 1_000, channels = 1, samples = listOf(10))
+        val first = wavFile(sampleRate = 8_000, channels = 1, samples = listOf(10))
         val output = tempWav()
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -68,7 +68,7 @@ class WavMergerTest {
 
     @Test
     fun rejectsLessThanTwoSegments() {
-        val only = wavFile(sampleRate = 1_000, channels = 1, samples = listOf(10))
+        val only = wavFile(sampleRate = 8_000, channels = 1, samples = listOf(10))
 
         assertThrows(IllegalArgumentException::class.java) {
             WavMerger.mergeStreams(
