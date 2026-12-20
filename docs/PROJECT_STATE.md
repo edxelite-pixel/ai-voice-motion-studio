@@ -55,3 +55,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Build in GitHub Actions and inspect the actual run result after every code change.
 - Do not claim a feature is tested on-device unless the owner has confirmed it.
 - Make one focused change at a time; do not mix model integration, UI refactors and release changes in one commit.
+
+
+### ESPnet VITS deeper audit result (2026-12-20)
+
+- ESPnet core is Apache-2.0; its first-party VITS recipe supports single-speaker training. ESPnet-ONNX declares MIT and documents TTS export; ONNX Runtime has an official Android Java/Kotlin package. These are preliminary technical/licence positives, not an end-to-end approval.
+- Critical blocker found: ESPnet's documented Hindi frontend `espeak_ng_hindi` invokes eSpeak, which is GPL-3.0-or-later. This is prohibited by our policy. Do not use or bundle that path.
+- A clean-room route may be possible using a project-authored Hindi G2P/tokenizer and audited English frontend, training from scratch only on the consenting speaker's own recordings/transcripts, then exporting to ONNX for Android. No pretrained checkpoints or public voice corpora in that experiment.
+- This route remains research-only. The exact VITS recipe scripts, all `tts`/`train` extras and transitive dependencies, exporter dependencies, custom text frontend, model quality, compute cost and Android performance remain unverified. See `docs/LICENSE_AUDIT.md` for the component table and sources.
