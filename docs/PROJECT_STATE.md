@@ -260,3 +260,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Hydra MIT and OmegaConf BSD-3-Clause fit the allowed licence families; this does not clear the full dependency closure.
 - Recipe shape: VITS + char tokens + no cleaner/G2P + no pitch/energy. Candidate package set is core + trimmed `[train]`, not `[all]`/`[tts]`.
 - No environment install, model training, vendoring, Android change or APK build. Next gate is pinned lock + SBOM + unresolved licence review before any environment is created.
+
+
+### ESPnet dependency licence triage — 2026-12-20
+
+- Added `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
+- Found two strict-policy blockers in ESPnet's declared core dependency set: `librosa` is ISC and is imported by VITS' LogMel path; `tqdm` declares `MPL-2.0 AND MIT`. Neither fits the project's exact MIT/Apache/BSD allowlist.
+- A local numerical test showed Torchaudio's Slaney mel filterbank can reproduce the tested librosa matrix closely (max coefficient difference 7.3e-8), so replacing librosa in a narrowly maintained ESPnet subset is technically plausible; this is not yet a patch or a training test.
+- ESPnet's PyPI 202612.post1 provenance points to commit `15aec4e0a7f64609f16198e93c31345346e4c06c`; dependency metadata was compared against the earlier static-audit pin and matched in the reviewed sections. Use the attested release commit as the canonical pin for future import/SBOM work.
+- No packages installed, no environment created, no model trained/exported, no Android code changed, and no APK build.
+- Next gate: prove a minimal ESPnet2 VITS import closure, determine whether librosa/tqdm/model-zoo and unnecessary training extras can be omitted, then complete the exact dependency SBOM before any install.
