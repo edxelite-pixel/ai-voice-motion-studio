@@ -258,3 +258,15 @@ References:
 - ESPnet 202612.post1 PyPI metadata: https://pypi.org/project/espnet/
 - omniio MIT metadata: https://pypi.org/project/omniio/0.1.2/
 - ESPnet change replacing kaldiio due to redistribution restrictions: https://github.com/espnet/espnet/pull/6625
+
+
+## Pinned ESPnet VITS minimal dependency audit
+
+- Audited the exact ESPnet source snapshot at commit `1f9fddf3563da16169b051287cfad3922cfb8e4d` (`version.txt` = `202612.post1`).
+- Confirmed the character-token path selects `CharTokenizer`, does not instantiate phoneme G2P, and can be configured with no cleaner. This avoids calling eSpeak in the selected text path; it does not yet prove the full task import closure.
+- The VITS reference config selects linear spectrogram features and leaves pitch/energy extractors disabled. `pyworld` is imported inside the DIO extractor constructor, not at module import, so it should not be needed with pitch extraction disabled.
+- Static source search found no direct ESPnet2 import of `espnet_tts_frontend` or `vocos` in the reviewed path; pypinyin/rjieba are used in unrelated G2P or ESPnet3 paths. However, `GANTTSTask` unconditionally imports JETS and JointText2Wav as well as VITS, so only a real import trace can establish the minimum dependency set.
+- The default training flags enable matplotlib and TensorBoard. A minimal run should explicitly disable matplotlib, TensorBoard, W&B and attention plotting, and use native AdamW optimizers; this may avoid most of the `[train]` extra. This is not yet runtime-verified.
+- `omniio` is the current MIT replacement for redistribution-restricted kaldiio. The rest of the direct/transitive dependency closure remains unaudited.
+- Full static findings, source links and exact next gate are in `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
+- Decision remains conditional research only: no environment installation, SBOM, training, dataset purchase, Android dependency or APK change in this pass.
