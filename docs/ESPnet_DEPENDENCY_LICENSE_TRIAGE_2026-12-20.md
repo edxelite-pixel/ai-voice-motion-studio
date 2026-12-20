@@ -270,3 +270,71 @@ Recommended first-version scope:
 - Support start/end sample slicing and concatenation only if the selected recipe requires them.
 - Write only PCM16 or IEEE float32 WAV.
 - No FLAC/OGG/MP3, no pipe commands, no SoundFile fallback.
+
+
+## PyTorch / NumPy strict-allowlist gate — 2026-12-20
+
+This pass checked the pinned PyTorch 2.11.0 source metadata and current package licence evidence. It found that the previously proposed minimal training stack is **not yet compatible with the exact MIT / Apache-2.0 / BSD-only policy**. This is a material blocker, not a reason to relax the policy silently.
+
+### PyTorch runtime dependency closure
+
+The PyTorch v2.11.0 source `setup.py` declares these runtime requirements: `filelock`, `typing-extensions>=4.10.0`, `sympy>=1.13.3`, `networkx>=2.5.1`, `jinja2`, `fsspec>=0.8.5`, plus `setuptools` on Python 3.12+. This is independent of ESPnet's own declared requirements.
+
+| Component | Evidence checked | Licence / status against project rule |
+|---|---|---|
+| `typing-extensions` | PyPI metadata | PSF-2.0; **outside the allowlist**. PyTorch requires it at runtime. |
+| `filelock` | PyPI 3.18.0 metadata | Unlicense; **outside the allowlist**. PyTorch requires it at runtime. Do not repeat the older preliminary MIT label for this release. |
+| `sympy` | PyPI 1.14.0 metadata | BSD; family appears allowed, but exact resolved release and included notices still need pinning. |
+| `networkx` | PyPI metadata | BSD-3-Clause; family appears allowed, exact pin still needed. |
+| `Jinja2` | PyPI metadata | BSD; family appears allowed; `MarkupSafe` transitive dependency still needs exact pin/audit. |
+| `fsspec` | PyPI metadata | BSD-3-Clause; family appears allowed, exact pin still needed. |
+| `setuptools` | PyPI metadata | MIT; Python 3.12+ runtime metadata constraint still needs exact pin. |
+
+The first two packages are enough to stop a normal dependency-resolved PyTorch install under the current exact policy. A `--no-deps` install is not a clearance workaround: it would leave required runtime modules absent or unreviewed. Any proposal to replace, vendor or patch them requires a source-level usage audit, separate licence review, tests and an explicitly documented maintenance fork. No such patch has been made.
+
+### PyTorch package and native-wheel boundary
+
+The pinned v2.11.0 `pyproject.toml` describes the main PyTorch project licence as BSD-3-Clause. That does **not** prove that a selected CPU/CUDA wheel's full contents are only BSD-3-Clause. The wheel's bundled native libraries, generated code, CUDA/cuDNN/NCCL components (where applicable), and their notices must be inventoried for the exact workstation platform and wheel hash. The source tree's development requirements are not a substitute for the wheel's runtime SBOM.
+
+For this reason, no PyTorch wheel has been selected or approved. Do not copy any training environment binary into the Android app.
+
+### NumPy wheel and source-package boundary
+
+NumPy's current official licensing documentation says most PyPI wheels bundle OpenBLAS (BSD-3-Clause plus BSD-3-Clause-Attribution) and libgfortran (GPL-3.0-with-GCC-exception), with platform-specific exceptions. Its source project metadata also lists bundled source components under 0BSD, MIT and CC0-1.0 in addition to BSD-3-Clause. Therefore:
+
+- A generic PyPI NumPy wheel is **not approved** for this strict policy without inspecting the exact artifact and its bundled notices.
+- A source build may avoid the wheel's bundled BLAS/compiler runtimes, but does not automatically remove every non-allowlisted source component or build-time dependency.
+- The exact target platform and build recipe must be selected before a meaningful NumPy/SciPy binary SBOM can be completed.
+
+SciPy has the same artifact-level issue: its source package's BSD label does not establish the licence of every native BLAS/LAPACK/compiler runtime in a built wheel. Audit the exact wheel or define a reproducible source-build toolchain before approval.
+
+### Updated decision
+
+1. The earlier candidate list (Torch + Torchaudio + NumPy + SciPy) is a **technical shortlist only**, not a licence-cleared environment.
+2. PyTorch's normal runtime dependency chain currently exposes at least two non-allowlisted package licences: PSF-2.0 and Unlicense.
+3. NumPy PyPI wheels have a documented GPL-3.0-with-GCC-exception runtime component on most platforms; NumPy source metadata also includes CC0-1.0 content.
+4. The strict policy remains unchanged. Do not install, train or export until an exact artifact strategy is demonstrated to satisfy it.
+5. Next research step is to map whether a project-maintained, narrowly scoped PyTorch source build can remove the non-allowlisted runtime dependencies without breaking VITS training, and whether an acceptable NumPy/SciPy build can be produced. If not, ESPnet VITS training is rejected under the current policy and we should evaluate a different training stack rather than weakening the licence rule.
+
+### Sources checked in this pass
+
+- PyTorch v2.11.0 setup metadata: https://raw.githubusercontent.com/pytorch/pytorch/v2.11.0/setup.py
+- PyTorch v2.11.0 project metadata: https://raw.githubusercontent.com/pytorch/pytorch/v2.11.0/pyproject.toml
+- PyTorch v2.11.0 main licence: https://raw.githubusercontent.com/pytorch/pytorch/v2.11.0/LICENSE
+- PyTorch 2.11.0 package metadata example: https://wheels.developerfirst.ibm.com/ppc64le/linux/torch/2.11.0
+- typing-extensions licence metadata: https://pypi.org/project/typing-extensions/
+- filelock 3.18.0 licence metadata: https://pypi.org/project/filelock/3.18.0/
+- SymPy 1.14.0 licence metadata: https://pypi.org/project/sympy/1.14.0/
+- NetworkX licence metadata: https://pypi.org/project/networkx/
+- Jinja2 licence metadata: https://pypi.org/project/Jinja2/
+- fsspec licence metadata: https://pypi.org/project/fsspec/
+- NumPy official binary-wheel licence notes: https://github.com/numpy/numpy/blob/main/doc/source/license.rst
+- NumPy current build/licence metadata: https://github.com/numpy/numpy/blob/main/pyproject.toml
+- SciPy redistributable binary guidance: https://docs.scipy.org/doc/scipy-1.16.1/building/redistributable_binaries.html
+
+### Work performed in this pass
+
+- No packages installed and no environment created.
+- No source fork, dependency patch or lockfile created.
+- No model trained or exported.
+- No Android application code changed and no APK build was needed.
