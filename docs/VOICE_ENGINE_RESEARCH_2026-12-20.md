@@ -182,3 +182,50 @@ References:
 - ESPnet-ONNX README and MIT notice: https://github.com/espnet/espnet_onnx
 - ESPnet current installation/dependency groups: https://espnet.github.io/espnet/installation.html
 - ESPnet current package metadata: https://github.com/espnet/espnet/blob/master/pyproject.toml
+
+
+## Candidate audit: MOSS TTS family and Android VITS clean-room recipe
+
+### MOSS-TTS-Nano — excluded for language coverage
+
+- Official MOSS-TTS-Nano model card lists 20 languages; Hindi is not among them. English is supported and the model offers reference-audio voice cloning.
+- Its official Android ONNX sample exists, but the demo only uses pre-tokenized prompts. The sample explicitly says custom text requires a SentencePiece tokenizer implementation on Android.
+- The TTS ONNX repository is about 673 MB; the companion audio-tokenizer ONNX assets are also required. The model card declares Apache-2.0, but the 20-language Nano does not satisfy the Hindi requirement.
+- Decision: no integration. Android example is a useful ONNX implementation reference only.
+
+### MOSS-TTS-v1.5 — excluded for Android device size
+
+- Official card lists Hindi and English, zero-shot voice cloning, code-switching and Apache-2.0. However, the published checkpoint is 8B parameters, BF16, approximately 17 GB on the model repository.
+- Official family README lists the local transformer v1.5 variant at 4B parameters; neither published model has a verified Android ARM64 deployment or a documented lightweight ONNX Android path.
+- The public model card points to a technical report but the reviewed card does not provide a complete source-by-source training corpus and speaker-rights manifest. Apache model metadata alone is not enough for our strict provenance policy.
+- Decision: not an Android candidate and not approved for redistribution under this project's evidence requirements.
+
+### ESPnet VITS: a real no-eSpeak text-token path, with important product limits
+
+- The official ESPnet TTS template supports both `token_type=char` and `token_type=phn`; it documents `g2p=none` as a supported frontend mode. The VITS LJSpeech recipe uses `tts_task=gan_tts`, linear spectrogram features and a VITS training config.
+- This means an experiment can avoid the GPL eSpeak phonemizer by feeding normalized Unicode character/grapheme tokens directly. This is a technically supported training configuration, not a guarantee of natural Hindi pronunciation or good code-switching. Devanagari combining marks, nukta, virama, punctuation, Latin spelling and mixed Hindi-English need a project-owned normalization/tokenization specification and human pronunciation evaluation.
+- The template's documented VITS setup says its reference configuration was tested on 4 V100 GPUs with 32 GB each and took about two weeks; the 100k-iteration model may already produce reasonable results. This is a reference recipe/hardware observation, not a precise minimum or a promise for our dataset.
+- Standard single-speaker VITS is not zero-shot My Voice cloning. It learns a particular training speaker. To support arbitrary user recordings, we would need either a separately trained model per profile (likely impractical on-device) or a different, explicitly supported reference-conditioned architecture. Do not conflate the My Voice reference-profile contract with VITS speaker training.
+- Decision: VITS + char tokens + g2p=none remains a conditional clean-room proof-of-concept route for one fixed, consent-cleared voice, not yet a product engine or the final Personal Voice solution.
+
+### Clean-room experiment boundary
+
+If we later approve a desktop training experiment, it must be isolated from Android production and start with:
+1. One speaker with documented ownership/consent and commercial rights to both recording and resulting model.
+2. A small, carefully transcribed Hindi + English corpus with separate train/validation/test splits and no speaker overlap (single speaker still requires held-out utterances).
+3. A pinned ESPnet commit, Python/PyTorch/CUDA versions and exact package lock; do not install `[all]`.
+4. VITS `gan_tts` + linear spectrogram + `token_type=char` + `g2p=none`, with only project-authored text normalization. Verify the actual config and inference/export path before training.
+5. A short reproducible smoke training run, then export attempt, ONNX graph inspection and parity check before any long training.
+6. A written SBOM/licence review for the exact training, preprocessing, audio IO, metrics and export dependencies, including optional native libraries and downloaded assets.
+7. Separate Android ARM64 runtime test only after the graph exports and its operator set is known.
+
+Do not spend money on commercial speech data, commission recording, train a long run, or change Android app code until the dependency/licence audit and hardware plan are approved.
+
+### Official references
+
+- MOSS-TTS-Nano supported languages and model facts: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M
+- MOSS-TTS-Nano Android ONNX sample: https://github.com/OpenMOSS/MOSS-TTS-Nano/tree/main/examples/android_onnx_runtime
+- MOSS-TTS-v1.5 model card and 8B checkpoint: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-v1.5
+- ESPnet TTS template: https://github.com/espnet/espnet/blob/master/egs2/TEMPLATE/tts1/README.md
+- ESPnet VITS LJSpeech training config: https://github.com/espnet/espnet/blob/master/egs2/ljspeech/tts1/conf/tuning/train_vits.yaml
+- ESPnet phoneme tokenizer modes: https://github.com/espnet/espnet/blob/master/espnet2/text/phoneme_tokenizer.py
