@@ -137,6 +137,9 @@ private fun StudioHome() {
     var batchRunning by remember { mutableStateOf(false) }
     var batchFileStamp by remember { mutableStateOf("") }
     var pendingAudioLanguage by remember { mutableStateOf(language) }
+    var batchAudioParts by remember { mutableStateOf(emptyList<BatchAudioPart>()) }
+    var mergingBatch by remember { mutableStateOf(false) }
+    var batchMergeMessage by remember { mutableStateOf<String?>(null) }
 
     val tts = remember(context) {
         TextToSpeech(context.applicationContext) { result ->
@@ -256,6 +259,83 @@ private fun StudioHome() {
     }
     val latestStartNextBatchItem = rememberUpdatedState(startNextBatchItem)
 
+    val mergeBatchAudio: () -> Unit = {
+        if (!mergingBatch && batchAudioParts.size >= 2 && batchAudioParts.size == batchQueue.size) {
+            mergingBatch = true
+            batchMergeMessage = "Story audio merge ho rahi hai..."
+            val partsToMerge = batchAudioParts.toList()
+            val storyFileName = "AI_Voice_Studio_Story_" +
+                SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".wav"
+            Thread({
+                val tempFile = File(context.cacheDir, "story_merge_${System.currentTimeMillis()}.wav")
+                val result = runCatching {
+                    WavMerger.merge(context, partsToMerge, tempFile)
+                    var savedUri: Uri? = null
+                    var savedFile: File? = null
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Audio.Media.DISPLAY_NAME, storyFileName)
+                            put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/AI Voice Motion Studio")
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
+                        }
+                        val uri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                            ?: throw IllegalStateException("Merged story ke liye storage file create nahi hui.")
+                        try {
+                            context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+                                tempFile.inputStream().use { input -> input.copyTo(output) }
+                            } ?: throw IllegalStateException("Merged story file write ke liye open nahi hui.")
+                            val published = context.contentResolver.update(
+                                uri,
+                                ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                                null,
+                                null
+                            )
+                            if (published <= 0) throw IllegalStateException("Merged story file publish nahi ho payi.")
+                            savedUri = uri
+                        } catch (error: Exception) {
+                            runCatching { context.contentResolver.delete(uri, null, null) }
+                            throw error
+                        }
+                    } else {
+                        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "AI Voice Motion Studio")
+                        if (!folder.exists() && !folder.mkdirs()) {
+                            throw IllegalStateException("Story audio folder create nahi ho paya.")
+                        }
+                        savedFile = File(folder, storyFileName)
+                        tempFile.copyTo(savedFile!!, overwrite = true)
+                    }
+                    Pair(savedUri, savedFile)
+                }
+                tempFile.delete()
+                mainHandler.post {
+                    mergingBatch = false
+                    result.onSuccess { (uri, file) ->
+                        generatedAudioUri = uri
+                        generatedAudioFile = file
+                        generatedAudioName = storyFileName
+                        subtitleCues = emptyList()
+                        audioHistory = audioHistoryStore.add(
+                            AudioHistoryEntry(
+                                id = System.currentTimeMillis(),
+                                title = storyFileName,
+                                uri = uri?.toString(),
+                                filePath = file?.absolutePath,
+                                createdAt = System.currentTimeMillis(),
+                                language = "Mixed voices",
+                                wordCount = batchQueue.sumOf { TextMetrics.wordCount(it.text) }
+                            )
+                        )
+                        batchMergeMessage = "Complete story audio Recent Audio mein save ho gayi."
+                        ttsStatus = "Story audio ready: $storyFileName"
+                    }.onFailure { error ->
+                        batchMergeMessage = error.message ?: "Story audio merge nahi ho payi."
+                    }
+                }
+            }, "batch-story-audio-merge").start()
+        }
+    }
+
     DisposableEffect(tts) {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onBeginSynthesis(
@@ -348,6 +428,13 @@ private fun StudioHome() {
                                 wordCount = TextMetrics.wordCount(pendingSpeechText)
                             )
                         )
+                        if (batchRunning) {
+                            batchAudioParts = batchAudioParts + BatchAudioPart(
+                                generatedAudioUri,
+                                generatedAudioFile,
+                                generatedAudioName ?: "Batch segment ${batchIndex + 1}.wav"
+                            )
+                        }
                         val audioDuration = readAudioDurationMs(context, generatedAudioUri, generatedAudioFile)
                             .takeIf { it > 0L }
                             ?: (TextMetrics.estimateSeconds(TextMetrics.wordCount(pendingSpeechText), speed) * 1000L).coerceAtLeast(1000L)
@@ -818,10 +905,24 @@ private fun StudioHome() {
                 running = batchRunning,
                 completed = batchCompleted,
                 total = batchQueue.size,
+                mergeAvailable = batchCompleted == batchQueue.size &&
+                    batchQueue.size >= 2 && batchAudioParts.size == batchQueue.size && !batchRunning,
+                merging = mergingBatch,
+                mergeMessage = batchMergeMessage,
+                onSourceChanged = {
+                    batchAudioParts = emptyList()
+                    batchQueue = emptyList()
+                    batchIndex = 0
+                    batchCompleted = 0
+                    batchMergeMessage = null
+                },
+                onMergeBatch = { mergeBatchAudio() },
                 onStartBatch = { items ->
                     batchQueue = items
                     batchIndex = 0
                     batchCompleted = 0
+                    batchAudioParts = emptyList()
+                    batchMergeMessage = null
                     batchFileStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                     batchRunning = true
                     generatedAudioUri = null
