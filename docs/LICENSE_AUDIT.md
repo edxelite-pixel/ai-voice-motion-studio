@@ -258,3 +258,27 @@ Sources:
 - Mithi Tiny README and setup dependencies: https://huggingface.co/Oomni/mithi-tiny/blob/main/README.md
 - Mithi v2 Flash source frontend cross-check: https://huggingface.co/Oomni/mithi-v2-flash/blob/main/run.py
 - eSpeak NG licence: https://github.com/espeak-ng/espeak-ng
+
+
+## Community ONNX conversion: Mithi v1 Flash / Rustle runtime pack (2026-12-20)
+
+A separate community conversion was found at https://huggingface.co/chintan992/rustle-tts-mithi-v1-flash. It is an independent conversion of Oomni Mithi v1 Flash, pinned by its author to upstream commit `94bc455ae91679460cad7a5d3d30b7baf9c1cf13`, and is not an official Oomni Android release.
+
+### What it adds technically
+
+- The pack declares Apache-2.0 and includes a LICENSE and NOTICE, with an explicit conversion/attribution description.
+- It contains three ONNX graphs (`writer_read.onnx`, `writer_step.onnx`, `decoder.onnx`), runtime constants/config, and optional trimmed IndicBERT assets.
+- The author describes a `no-bert` mode that avoids the IndicBERT transformer assets by passing zero word vectors, and a `bert` mode that uses the trimmed indic-bert/SentencePiece assets.
+- The author reports graph validation on desktop CPU with ONNX Runtime and listening checks for Gujarati and English. This is useful evidence that a community ONNX conversion exists, but it is not an Android device benchmark or independent quality evaluation for Hindi.
+- The integration notes explicitly say the frontend is **not bundled**: text must be normalized and phonemized to the expected phoneme IDs. They identify upstream eSpeak NG + Misaki as the current route and explicitly flag eSpeak NG as GPL-3.0.
+
+### Decision
+
+**Research candidate only; not approved for app integration.** This is a more concrete ONNX engineering reference than Mithi Tiny's browser-demo graphs, but it does not remove the central frontend/licensing blocker. The no-bert mode removes the IndicBERT encoder, not the phonemizer/G2P requirement. The package's Apache declaration and NOTICE are positive, but the exact pinned binary artifacts, hashes, conversion source, graph operator compatibility, runtime dependencies and all upstream training/voice provenance still need verification. Android CPU latency/RAM, APK size, Hindi intelligibility and mixed Hindi-English pronunciation are untested. Do not copy these binaries into the app yet.
+
+Next checks if pursued: inspect the complete pack tree and pinned source/conversion script; verify LICENSE/NOTICE and file hashes; compare its runtime constants against the exact upstream checkpoint; prototype a permissive project-authored frontend that reproduces the required phoneme IDs without GPL code/data; then benchmark the graphs with the official MIT-licensed ONNX Runtime Android AAR on a real target phone. If the frontend cannot be reproduced cleanly, reject this route regardless of the ONNX conversion.
+
+Sources:
+- Community Mithi v1 Flash ONNX runtime pack and integration sketch: https://huggingface.co/chintan992/rustle-tts-mithi-v1-flash
+- Upstream Mithi v1 Flash model card: https://huggingface.co/Oomni/mithi-v1-flash
+- ONNX Runtime Android package metadata (MIT): https://central.sonatype.com/artifact/com.microsoft.onnxruntime/onnxruntime-android
