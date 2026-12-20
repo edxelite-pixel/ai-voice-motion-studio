@@ -186,3 +186,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - This is deliberately documentation-only. No My Voice UI, permissions, storage code, model, network path, or runtime dependency was added to the Android app.
 - The contract distinguishes reference-audio conditioning from actual model fine-tuning and prohibits claiming a trained model unless the selected engine really trains/adapts one.
 - Next: continue the clean-room training/runtime feasibility audit. Do not start app implementation until a complete model + dataset + frontend + runtime path passes licence/provenance and representative-device tests.
+
+
+### ESPnet ONNX / Android route verification update
+
+- Reviewed the official ESPnet-ONNX TTS exporter: it documents exporting a locally trained ESPnet TTS object to ONNX and generating a waveform from ONNX inference. This makes offline desktop training/export technically plausible, but does not prove our future VITS graph will export or run on Android.
+- Verified ONNX Runtime's official Android Java/C++ package, Android NDK/AAR build path, CPU/NNAPI/XNNPACK options, and R8 keep-rule requirement. These are platform capabilities, not a TTS device benchmark.
+- Recorded the exact remaining blockers in `docs/VOICE_ENGINE_RESEARCH_2026-12-20.md`: minimal dependency/licence closure, GPL Hindi frontend avoidance, custom Hindi/English frontend quality, vocoder graph compatibility, and real-device memory/latency/thermal/audio tests.
+- Decision unchanged: no app runtime dependency or neural model integration. Continue with an isolated clean-room experiment only after the minimal training/export dependency closure is audited.
