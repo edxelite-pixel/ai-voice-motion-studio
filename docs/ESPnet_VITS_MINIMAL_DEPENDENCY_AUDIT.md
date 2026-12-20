@@ -175,3 +175,44 @@ Pinned source references:
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/__init__.py
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/__init__.py
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/tts_models/vits.py
+
+
+## Character-token path and revised dependency decision — 2026-12-20
+
+A further static audit of the pinned training and exporter code materially improves the feasibility picture.
+
+### Training: G2P and TTS frontend can likely be omitted
+
+- `espnet2/tasks/gan_tts.py` imports `g2p_choices`, but `espnet2/text/phoneme_tokenizer.py` imports `g2p_en` and `jamo` under independent `try/except ImportError` guards. Missing optional G2P modules do not prevent importing the tokenizer module.
+- `build_tokenizer(token_type="char")` instantiates `CharTokenizer` directly; it does not instantiate `PhonemeTokenizer` or invoke any G2P backend.
+- `TextCleaner(None)` produces an empty cleaner list. The optional `tacotron_cleaner`, `jaconv`, and Vietnamese cleaner imports are guarded, and no cleaner backend is called when cleaner config is null.
+- Therefore the proposed VITS recipe can use `token_type=char`, `cleaner=null`, `g2p=null`, with pitch/energy extraction disabled. This is source-supported as a way to avoid eSpeak/G2P and `espnet_tts_frontend` at training runtime. It does not yet prove that the entire Python import/dependency closure is clean.
+- Use ESPnet core + the dedicated `[train]` extra as the candidate base, not `[all]` or `[tts]`. Still require a pinned lock, SBOM, and clean import trace before installation/training.
+
+### Exporter: avoid broad setup dependencies, but import closure remains open
+
+- `espnet_onnx/export/tts/get_config.py` imports all tokenizer classes, including `PhonemeTokenizer`, but the phoneme module's G2P imports are guarded. Its config serializer recognizes `CharTokenizer` without G2P.
+- `TTSModelExport` imports the VITS model registry and its broad package initializer. The registry still eagerly imports other TTS/vocoder models and the package initializer imports ASR APIs. The normal exporter setup also declares `g2p-en`, `jamo`, and `espnet_tts_frontend` as unconditional install requirements.
+- A possible route is install the exporter source with dependencies disabled and explicitly supply only dependencies proven by a clean import trace. Do not do this yet: a static read does not establish the full ASR/TTS package import closure, and a missing dependency may only surface at runtime.
+- Exporter is MIT-classified in its setup metadata, but every module proposed for reuse/vendoring still needs a source-header and licence-notice audit.
+
+### TTS frontend licence metadata update
+
+- The `espnet-tts-frontend` PyPI 0.0.4 release (2026-09-02) now declares the Apache Software License classifier and has PyPI publishing provenance tied to upstream GitHub commit `ad36ee0f6c9772a7ddf1da54bb5711e5c7ed6ecf` (artifact SHA-256 `76fc9e8a1d13e699f727b533d4d7587e2631ece76c14e99cce5354872f5dea10`). This supersedes older 2026-06 reports of `License: UNKNOWN` metadata.
+- However, the corresponding GitHub source tree still has no standalone LICENSE file. Treat the Apache claim as improved metadata, not a fully audited legal grant. More importantly, the char-token/no-cleaner path appears not to need this package at runtime, so the preferred route is to omit it rather than depend on ambiguous frontend provenance.
+
+### Gate / decision
+
+The VITS route is now a more credible conditional experiment: training-time G2P/eSpeak and the optional frontend appear avoidable through character tokens and no cleaner. The next required work is a source-level import closure and licence inventory for ESPnet core + `[train]`, then a disposable clean-environment import trace. Exporter closure remains the larger unresolved blocker. No package was installed, no environment was created, no model was trained, no code was vendored, and no Android files changed.
+
+Pinned source references:
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/tasks/gan_tts.py
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/phoneme_tokenizer.py
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/build_tokenizer.py
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/char_tokenizer.py
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/text/cleaner.py
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/train/preprocessor.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/get_config.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/export_tts.py
+- https://pypi.org/project/espnet-tts-frontend/0.0.4/
+- https://github.com/espnet/espnet_tts_frontend/tree/ad36ee0f6c9772a7ddf1da54bb5711e5c7ed6ecf
