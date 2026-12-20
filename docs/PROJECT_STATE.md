@@ -210,3 +210,11 @@ The installed Android TTS provider and its voices are third-party components gov
 
 - Current ESPnet upstream dependency metadata was fetched directly and captured in the research report. A positive fix is that upstream replaced redistribution-restricted kaldiio with MIT-licensed omniio. However, exact VITS import closure, transitive licences and SBOM remain open; no training environment was installed and no model training was started.
 - Next gate remains a pinned minimal install/import trace and licence inventory before any smoke training. No Android code or APK changed.
+
+
+### Pinned ESPnet VITS dependency-path audit (2026-12-20)
+
+- Added `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md` after inspecting ESPnet `202612.post1` at exact commit `1f9fddf3563da16169b051287cfad3922cfb8e4d`.
+- Static source inspection confirms a `char` + no-cleaner path can avoid invoking phoneme G2P/eSpeak. The reference VITS config uses linear spectrogram features and disables pitch/energy; pyworld is only imported by DIO at construction.
+- The main GANTTSTask still imports JETS and JointText2Wav unconditionally. No clean import trace or dependency SBOM has been produced, so the minimal dependency closure is not proven. Candidate training flags disable matplotlib/TensorBoard/W&B and attention plots to avoid optional training packages.
+- No dependency installation, training, dataset purchase, Android code change or APK build occurred. ESPnet remains a conditional clean-room experiment, not an approved production engine.
