@@ -161,3 +161,45 @@ Sources:
 - ESPnet-ONNX MIT notice and export workflow: https://github.com/espnet/espnet_onnx
 - ONNX Runtime Android deployment: https://onnxruntime.ai/docs/tutorials/mobile/
 - ONNX Runtime Android install instructions: https://onnxruntime.ai/docs/install/
+
+## ESPnet VITS recipe and dependency audit (2026-12-20)
+
+### Exact recipe findings
+
+- Reviewed the first-party single-speaker LJSpeech VITS recipe at ESPnet commit 1f9fddf3563da16169b051287cfad3922cfb8e4d: egs2/ljspeech/tts1/run.sh, egs2/ljspeech/tts1/conf/tuning/train_vits.yaml, and the shared egs2/TEMPLATE/tts1/tts.sh.
+- The stock English recipe selects token_type=phn, cleaner=tacotron, and g2p_en_no_space; that frontend is not suitable as-is for the Hindi + English clean-room experiment.
+- The VITS config itself states it was tested on 4 V100 GPUs with 32 GB each and takes about two weeks; it notes a 100k-iteration model may generate reasonable results. This is a substantial training-cost warning, not a guarantee that the same duration/hardware is mandatory for every dataset.
+- The recipe config sets 1,000 iterations per epoch and up to 1,000 epochs. A short personal recording set trained from random initialization is not shown by this recipe to achieve good quality. Do not advertise the 5–10 minute adaptation capability of a different pretrained model as evidence for scratch VITS.
+- The TTS pipeline is a substantial shell recipe with shared Kaldi-style utilities and data preparation. It is not a single small Python module; the exact trimmed stage/helper closure and all tool licences still need to be captured before running it.
+
+### Newly confirmed licence/dependency blockers
+
+| Component | Exact evidence | Decision |
+|---|---|---|
+| espnet_tts_frontend 0.0.4 | Its upstream GitHub repository contains no LICENSE file. Its setup.py has an Apache classifier, and PyPI metadata currently labels the release Apache, but an upstream discussion/issue explicitly records the missing licence and the maintainer said they did not plan to address it. The repository's default package install also pulls extra frontend dependencies. | **Not cleared** under our stricter requirement for an explicit, auditable licence grant and retained licence text. Avoid the package unless the copyright holder supplies clear permission/licence text. |
+| espnet-g2p-en 2.1.0.post1 | ESPnet fork includes LICENSE.txt (Apache-2.0) and FORK_NOTICE.md, retaining the upstream Kyubyong/g2p Apache licence. Its G2P code uses NLTK, CMUdict and an included homograph file; NLTK tagger and CMUdict resources are downloaded/used at runtime. | **Code licence appears compatible**, but the lexicon/resource chain needs separate audit. It is English-only and not required if we use our own grapheme frontend. |
+| ESPnet tts extra | Current pyproject.toml includes espnet_tts_frontend, espnet-g2p-en, pypinyin, rjieba, vocos, pyworld, etc. | **Do not install the broad extra blindly.** Build a minimal, pinned environment for the exact VITS path and audit every resolved package/native dependency. |
+| ESPnet-ONNX 0.2.2 | MIT licence and documents VITS TTS export, but its setup.py install requirements include espnet_tts_frontend and upstream g2p-en in addition to ONNX Runtime, librosa, sentencepiece, etc. | **Exporter code is promising, default install chain is not cleared.** Either obtain a clean licence for the frontend and audit G2P resources, or investigate a small project-authored export wrapper without bundling the blocked dependency. |
+| ONNX Runtime Android | Official Java API exists; repository licence is MIT. The Java API itself declares no runtime/compile dependencies. Android telemetry-enabled builds can add INTERNET and ACCESS_NETWORK_STATE permissions. | **Runtime licence passes preliminarily.** Pin the exact Maven AAR and verify telemetry is disabled/no network permissions are merged for the offline app; test ABI, model ops and device performance. |
+
+### Frontend experiment to evaluate (not approved yet)
+
+ESPnet's task supports token_type=char as an alternative to phonemes. A project-authored Unicode text normalizer and grapheme/token mapping may avoid eSpeak NG, espnet_tts_frontend, G2P packages and external lexicons. This is only a candidate experiment: Hindi combining marks/conjuncts, punctuation, numerals, English pronunciation and mixed-language text must be tested. Do not assume raw Unicode code-point splitting gives natural pronunciation or good quality.
+
+### Updated feasibility decision
+
+- **No production approval.** The official VITS recipe is far heavier than a casual phone workflow, and no evidence yet shows that a few minutes of personal recordings can produce a stable from-scratch voice.
+- A limited local desktop experiment may proceed only after we define a minimal dependency closure, custom frontend, and reproducible speaker-consent dataset. It must be clearly marked as a quality/compute experiment, not a committed product architecture.
+- The default ESPnet-ONNX installation is not acceptable under the current dependency policy until its unlicensed/unclear frontend dependency and G2P resources are removed or cleared.
+- No ESPnet packages, training tools, model files or ONNX runtime have been added to the Android app. The app's existing green build remains unchanged.
+
+### Exact source files reviewed
+
+- ESPnet VITS run script: https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/egs2/ljspeech/tts1/run.sh
+- VITS training config: https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/egs2/ljspeech/tts1/conf/tuning/train_vits.yaml
+- Shared TTS pipeline: https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/egs2/TEMPLATE/tts1/tts.sh
+- ESPnet dependency metadata: https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/pyproject.toml
+- Frontend repository and missing licence discussion: https://github.com/espnet/espnet_tts_frontend and https://github.com/espnet/espnet/discussions/6478
+- ESPnet G2P fork notice and licence: https://github.com/espnet/g2p/blob/master/FORK_NOTICE.md and https://github.com/espnet/g2p/blob/master/LICENSE.txt
+- ESPnet-ONNX setup/dependencies and VITS support: https://github.com/espnet/espnet_onnx/blob/master/setup.py and https://github.com/espnet/espnet_onnx/blob/master/docs/TTSSupported.md
+- ONNX Runtime Android Java API and licence: https://github.com/microsoft/onnxruntime/tree/main/java and https://github.com/microsoft/onnxruntime/blob/main/LICENSE
