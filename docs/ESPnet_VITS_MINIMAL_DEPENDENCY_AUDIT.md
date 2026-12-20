@@ -216,3 +216,37 @@ Pinned source references:
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/export_tts.py
 - https://pypi.org/project/espnet-tts-frontend/0.0.4/
 - https://github.com/espnet/espnet_tts_frontend/tree/ad36ee0f6c9772a7ddf1da54bb5711e5c7ed6ecf
+
+
+## Pinned ESPnet package metadata baseline — 2026-12-20
+
+The pinned ESPnet `pyproject.toml` was inspected directly. This is a dependency inventory baseline, not a completed SBOM/licence approval.
+
+### Core runtime requirements declared by ESPnet
+
+`setuptools>=77.0.3,<82`, `configargparse>=1.2.1`, `packaging`, `typeguard`, `humanfriendly`, `scipy>=1.4.1`, `numpy>=2.0.0`, `PyYAML>=5.1.2`, `soundfile>=0.10.2`, `omniio>=0.1.2`, `filelock`, `sentencepiece==0.2.1`, `librosa>=0.10.2`, `torch_complex`, `einops`, `tqdm>=4.64`, `espnet_model_zoo>=0.1.13`, `hydra-core>=1.3,<1.4`, `omegaconf>=2.3,<2.4`, `torch>=2.11.0,!=2.12.0,!=2.12.1,<2.15`, `torchaudio>=2.11.0,<2.12`, and `huggingface_hub`.
+
+The project explicitly says Torch/Torchaudio versions must be selected from its supported set (Torch 2.11.0, 2.13.0, 2.14.0; Torchaudio 2.11.0) and notes the deliberate switch from `kaldiio` to `omniio` because `kaldiio` had redistribution restrictions. This is a positive signal, but `omniio` and every transitive package still need their own licence and provenance checks.
+
+### `[train]` extra adds
+
+`lightning`, `tensorboard>=1.14`, `torch_optimizer`, `matplotlib`, `nltk>=3.4.5`, `wandb`, `editdistance`, `datasets`, `dask[distributed]`, `dask_jobqueue`, and `duckdb>=1.1`.
+
+For this VITS-only experiment, do not add `[tts]`, `[all]`, `[mcp]`, `[egs2]`, or unrelated task extras. ESPnet documents the `[train]` extra as the training stack; it is still broader than the VITS-only import graph may require, so a future minimal pinned environment should trim only after an import trace proves which packages are necessary.
+
+### Preliminary licence notes (not a clearance)
+
+- ESPnet declares Apache-2.0 in its project metadata.
+- Hydra declares MIT; OmegaConf declares BSD-3-Clause. These match the allowed licence families.
+- ESPnet's own comment documents the `kaldiio` -> `omniio` replacement specifically to avoid a redistribution-restricted dependency. This still requires checking the exact resolved `omniio` release and dependency closure.
+- The PyPI package page and project metadata are not substitutes for inspecting every wheel's licence files, notices, and transitive dependencies. No blanket statement that the full closure is clean is made.
+
+### Current decision
+
+A viable recipe shape is now defined: VITS, character tokens, no text cleaner, no G2P, no pitch/energy extractors; candidate package set ESPnet core + `[train]` trimmed to proven imports. Next gate: produce a pinned dependency lock and machine-readable SBOM with SPDX identifiers, source URLs, hashes, and unresolved items, then inspect all non-allowlisted licences. Only after that should a disposable import test be created. No packages installed and no training started.
+
+Pinned metadata source:
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/pyproject.toml
+- https://pypi.org/project/espnet/202612.post1/
+- https://pypi.org/project/hydra-core/
+- https://pypi.org/project/omegaconf/
