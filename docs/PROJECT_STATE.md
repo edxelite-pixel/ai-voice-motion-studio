@@ -235,3 +235,10 @@ The installed Android TTS provider and its voices are third-party components gov
 - No candidate passed every strict gate. Kokoro-82M LiteRT is the strongest verified Android path (official Google MediaPipe docs, Kotlin path, Hindi+English, 295 MB, device benchmark), but upstream training data includes CC-BY audio and it has no personal voice cloning; not approved under current policy.
 - Mithi Tiny/Edge/Flash are compact but require eSpeak NG/phonemizer in their published quick start and have incomplete training data provenance. Suzune/Goonj derive from Kokoro and inherit upstream data issues; Goonj also has unresolved synthetic training-audio rights. Maya 2/Swan support cloning but are too large and/or fail data rights. Other candidates fail language, licensing, data provenance, or Android proof.
 - No Android code, dependencies, APK, training environment or dataset procurement changed.
+
+
+### ESPnet audit follow-up — 2026-12-20
+
+- Static source audit found eager imports of JETS + JointText2Wav in ESPnet's GAN TTS task, even for VITS-only config.
+- ESPnet-ONNX also eagerly imports ASR/TTS model families; the VITS adapter has an ASR-layer helper import and uses opset-18/dynamo graph export with `torch._check`.
+- No clean import trace, SBOM, package installation, training, vendoring, Android code change or APK build. Continue research only; do not integrate.
