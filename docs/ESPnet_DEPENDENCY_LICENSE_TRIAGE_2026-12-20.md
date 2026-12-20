@@ -135,3 +135,83 @@ The attested-release source for `espnet2/tasks/gan_tts.py` confirms that the sto
 - The task imports `LogMelFbank`; its implementation reaches ESPnet's LogMel layer, which imports librosa at module scope. This remains the confirmed mandatory patch point for the selected VITS route.
 
 This narrows the reason for a custom task wrapper: it may not be needed just to avoid a new third-party package, because JETS/Joint's reviewed top-level imports are ESPnet-local. It may still be useful to reduce internal module imports, but do not create one unless the recursive trace exposes a concrete dependency or licence blocker.
+
+
+## WAV-only dataset pipeline: additional licence blockers
+
+A deeper import search at the attested ESPnet commit found that `soundfile` is not just an optional inference convenience:
+
+- `espnet2/fileio/sound_scp.py` imports `soundfile` at module scope. The active `SoundScpReader` path uses `soundfile.SoundFile` to read input and `soundfile.write` for output.
+- `espnet2/train/preprocessor.py` imports both `librosa` and `soundfile` at module scope. The calls are used by noise/reverberation and audio augmentation branches, which can be disabled for the initial single-speaker VITS experiment, but the imports still need to become lazy or be removed from the minimal fork.
+- `espnet2/train/collate_fn.py` imports `soundfile` at module scope; inspected call sites read noise/RIR audio. Disable those augmentation paths and move the import behind the relevant branch.
+- `espnet2/train/iterable_dataset.py` imports both `soundfile` and `omniio` at module scope. `abs_task.py` imports iterable-dataset helpers, so the module may enter the closure even if the chosen recipe uses the ordinary map-style dataset. A minimal task/fork must either prove this module is not imported or make those imports lazy.
+- `espnet2/train/dataset.py` imports `omniio.kaldi` at module scope, although its Kaldi archive/Omni-IO loaders are only used for those data types. The single-speaker LJSpeech-style recipe uses ordinary WAV `sound.scp` paths, so a lazy import or narrow WAV-only dataset reader may avoid Omni-IO.
+- `espnet2/fileio/omniio_audio.py` defers its `soundfile`, `omniio` and `pyarrow` imports inside the relevant reader/writer functions. It need not be part of the WAV-only path if Omni-IO data types are excluded.
+
+### Why the SoundFile wheel is not cleared
+
+The Python `soundfile` wrapper is BSD-3-Clause, but its own project documentation says it relies on `libsndfile` (LGPL) and that platform wheels may bundle that library. The project also documents optional/bundled codecs; some wheel variants have GPL-licensed codec libraries. Therefore the package-level BSD label is insufficient for this project's exact allowlist. Do not install a binary wheel or bundle it in the app on the strength of the wrapper licence alone.
+
+For a training-only WAV pipeline, the preferred clean-room experiment is to replace the active reader/writer with a small project-authored adapter based on `scipy.io.wavfile` (SciPy is BSD-3-Clause), explicitly accepting only PCM WAV formats that the dataset-preparation step normalizes to. Test PCM16, PCM24, PCM32 and float WAV handling, channel order, scaling, clipping and sample-rate preservation. Do not copy SoundFile/librosa source. This adapter would deliberately not support FLAC/OGG/MP3; normalize all input recordings to the approved WAV format before training.
+
+### Omni-IO transitive dependency finding
+
+`omniio` declares MIT, but its published feature surface depends on PyAV, SoundFile, requests, zstandard and PyArrow. That is unnecessary overhead for a recipe using ordinary WAV file paths and no Kaldi archive/Omni-IO data type. Prefer excluding Omni-IO from the minimal source subset by making archive readers lazy, rather than auditing and installing the entire codec/columnar-data stack.
+
+### Current minimal-fork scope (revised)
+
+The clean-room candidate is now a **WAV-only ESPnet2 VITS training subset**, not an ordinary `pip install espnet[train]`:
+
+1. Replace the VITS LogMel filterbank construction with Torchaudio's Slaney filterbank API and parity-test the exact supported Torch/TorchAudio versions.
+2. Replace the active `SoundScpReader` WAV path with a project-authored SciPy WAV adapter; move augmentation-only SoundFile/librosa imports behind disabled branches.
+3. Make Omni-IO/Kaldi archive imports lazy or exclude their reader paths; use only ordinary WAV `sound.scp` data.
+4. Avoid iterable-dataset and pretrained-model downloader modules if the chosen recipe does not require them; if `abs_task.py` forces them, narrow its import surface with a small VITS-only task wrapper.
+5. Keep the character-token, no-cleaner, no-G2P, no-pitch/no-energy recipe; disable RIR/noise/spec augmentation, TensorBoard, W&B, Matplotlib and model-zoo downloads for the first smoke test.
+6. Keep all input/output training data in PCM WAV; verify the recipe does not silently call external audio codecs or shell tools.
+
+This source patch set is materially larger than a simple dependency pin. It must be implemented in an isolated research fork with upstream Apache notices preserved, unit tests, and an exact import/SBOM audit. Do not patch the Android app or the production branch as part of this research.
+
+## Additional direct-dependency licence triage (package-level, not full wheel/SBOM clearance)
+
+| Package | Reported licence | Initial status | Caveat |
+|---|---|---|---|
+| `setuptools` | MIT | Pass | Build-backend dependencies still need pins/hashes |
+| `configargparse` | MIT | Pass | Exact resolved release still to pin |
+| `packaging` | MIT | Pass | Exact resolved release still to pin |
+| `typeguard` | MIT | Pass | ESPnet source uses APIs; version pin must be compatible |
+| `humanfriendly` | MIT | Pass | Exact resolved release still to pin |
+| `scipy` | BSD-3-Clause | Pass at package level | Binary wheel/native BLAS and compiler runtime closure needs review |
+| `numpy` | BSD-3-Clause core | Conditional | PyPI wheels may include `libgfortran` under GPL-3.0-with-GCC-exception; wheel-specific audit/build strategy required |
+| `PyYAML` | MIT | Pass | C extension build and libyaml notices still to verify for selected artifact |
+| `soundfile` | BSD-3-Clause wrapper | **Blocked for default wheels** | Bundled `libsndfile` is LGPL; some platform wheels include GPL codec libraries |
+| `omniio` | MIT | Avoid in WAV-only route | Declared dependency closure includes PyAV, SoundFile, requests, zstandard and PyArrow |
+| `filelock` | MIT | Pass | Direct ESPnet core dependency appears tied to ASR encoder paths; likely removable after import trace |
+| `sentencepiece==0.2.1` | Apache-2.0 | Conditional | Likely not needed for `token_type=char`; omit if import trace proves it |
+| `librosa` | ISC | **Blocked** | Replace active LogMel path; no augmentation path in first recipe |
+| `torch-complex` | Apache-2.0 | Conditional | May be unrelated to VITS; verify import closure |
+| `einops` | MIT | Conditional | Verify VITS/JETS/Joint imports |
+| `tqdm` | MPL-2.0 AND MIT | **Blocked if retained** | Static search found no VITS training import; omit only after trace |
+| `espnet-model-zoo` | Apache-2.0 | Avoid in random-init route | Lazy downloader import; not required if no pretrained checkpoint |
+| `hydra-core` | MIT | Conditional | ESPnet3 configuration dependency; may be removable from ESPnet2-only route |
+| `omegaconf` | BSD-3-Clause | Conditional | Same as Hydra |
+| `torch` | BSD-3-Clause project licence | Conditional | GPU/CUDA wheel and bundled third-party runtime closure must be checked by exact artifact |
+| `torchaudio` | BSD-2-Clause | Conditional | 2.11.0 supports Torch 2.11/2.13/2.14; do not use `torchaudio.load/save` in the WAV adapter because 2.11 delegates those to TorchCodec |
+| `huggingface-hub` | Apache-2.0 | Conditional | Not needed for a local-data, random-initialized experiment unless another import path proves otherwise |
+
+Package-level licence data is not a complete binary distribution audit. NumPy's own licence documentation explicitly notes that PyPI wheels may bundle OpenBLAS and `libgfortran`; the latter is GPL-3.0-with-GCC-exception. The project policy is an exact MIT/Apache/BSD allowlist, so do not silently treat the GCC exception as an allowed licence. A training-only environment is not the Android shipped runtime; nevertheless, keep its artifact SBOM separate and do not redistribute its wheels/binaries with the app. Whether training-only tools outside the allowlist are acceptable requires a conscious policy decision; this document does not grant one.
+
+## Sources added
+
+- SoundFile project documentation (wrapper BSD; libsndfile LGPL; bundled platform libraries): https://pypi.org/project/soundfile/0.14.0/
+- SoundFile wheel/package description and dependency details: https://pypi.org/project/soundfile/
+- Omni-IO 0.1.2 package description and MIT licence: https://pypi.org/project/omniio/0.1.2/
+- ESPnet pinned `sound_scp.py`: https://github.com/espnet/espnet/blob/15aec4e0a7f64609f16198e93c31345346e4c06c/espnet2/fileio/sound_scp.py
+- ESPnet pinned `preprocessor.py`: https://github.com/espnet/espnet/blob/15aec4e0a7f64609f16198e93c31345346e4c06c/espnet2/train/preprocessor.py
+- ESPnet pinned `collate_fn.py`: https://github.com/espnet/espnet/blob/15aec4e0a7f64609f16198e93c31345346e4c06c/espnet2/train/collate_fn.py
+- ESPnet pinned `iterable_dataset.py`: https://github.com/espnet/espnet/blob/15aec4e0a7f64609f16198e93c31345346e4c06c/espnet2/train/iterable_dataset.py
+- ESPnet pinned `dataset.py`: https://github.com/espnet/espnet/blob/15aec4e0a7f64609f16198e93c31345346e4c06c/espnet2/train/dataset.py
+- NumPy licence and bundled-wheel caveats: https://numpy.org/doc/stable/license.html
+- NumPy wheel bundled-library metadata: https://github.com/numpy/numpy/blob/main/pyproject.toml
+- Torchaudio 2.11 API/dependency notes: https://docs.pytorch.org/audio/stable/installation.html
+- PyPI metadata licence-field limitations: https://docs.pypi.org/project_metadata/
+
