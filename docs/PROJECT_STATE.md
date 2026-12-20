@@ -281,3 +281,12 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Follow-up source inspection at the attested ESPnet release confirmed JETS/JointText2Wav are eagerly imported by the stock GAN task, but their reviewed top-level imports are PyTorch + ESPnet-local modules; no new third-party import blocker was found there. The task still imports LogMelFbank, which reaches the librosa-based LogMel module. A custom VITS-only task wrapper is not justified yet; wait for recursive import evidence.
+
+
+### ESPnet WAV-only dependency audit update — 2026-12-20
+
+- Additional pinned source review found `soundfile` imports in active ESPnet2 training modules: `sound_scp.py`, `preprocessor.py`, `collate_fn.py`, and `iterable_dataset.py`. The Python wrapper is BSD-3-Clause, but bundled `libsndfile` is LGPL and some platform wheels contain GPL codec libraries; do not use the default binary wheels under the exact MIT/Apache/BSD allowlist.
+- `dataset.py` imports `omniio.kaldi` at module scope, while its archive loaders are only needed for Kaldi/Omni-IO data types. `omniio_audio.py` defers its own optional imports. A WAV-only recipe may avoid this package by making archive paths lazy.
+- Preferred route is now a WAV-only research fork: use a project-authored SciPy WAV reader/writer for PCM WAV, lazy-load/remove augmentation-only SoundFile/librosa imports, avoid Omni-IO archive paths, and replace VITS LogMel's librosa filterbank with Torchaudio after exact-version parity tests.
+- Added package-level licence triage table, including NumPy wheel caveat (possible bundled GPL-3.0-with-GCC-exception libgfortran), and separated training environment artifacts from Android shipped runtime. No package install or environment creation is authorised yet.
+- Full evidence and exact source paths: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`. No Android code or APK changed.
