@@ -369,3 +369,11 @@ Regards,
 AI Voice & Motion Studio project team
 
 Decision gate: do not bundle the Hindi model until the upstream response is sufficiently explicit and the exact model artifact/hash is verified. If no clear response is available, treat the model asset as not approved under this project's strict policy.
+
+
+## Contact attempt status (2026-12-20)
+
+- The prepared clarification was not delivered through GitHub: the connected GitHub integration returned HTTP 403 (Resource not accessible by integration) when attempting to create an issue on software-mansion-labs/Phonemis. No issue was created.
+- Software Mansion's official contact page lists the project enquiry email as projects@swmansion.com: https://swmansion.com/contact/ . A direct email draft is ready in the section above.
+- Sending the email is pending a connected mail account. Do not claim the maintainer has been contacted until an actual sent-message confirmation is available.
+- The Hindi Phonemis model remains NOT APPROVED for commercial bundling pending written clarification.
