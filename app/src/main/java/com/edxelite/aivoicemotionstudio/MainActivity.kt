@@ -994,8 +994,13 @@ private fun StudioHome() {
                             TextButton(onClick = {
                                 audioHistoryStore.clear()
                                 audioHistory = emptyList()
-                            }) { Text("Clear history") }
+                            }) { Text("Clear list") }
                         }
+                        Text(
+                            "Isse sirf Recent Audio ki list clear hogi. Saved WAV files Music folder mein rahengi.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         audioHistory.take(10).forEach { entry ->
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -1025,7 +1030,7 @@ private fun StudioHome() {
                                 }) { Text("Open") }
                                 OutlinedButton(onClick = {
                                     audioHistory = audioHistoryStore.remove(entry.id)
-                                }) { Text("Remove") }
+                                }) { Text("Remove from list") }
                             }
                         }
                     }
