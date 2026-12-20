@@ -48,6 +48,11 @@ fun BatchGenerationCard(
     running: Boolean,
     completed: Int,
     total: Int,
+    mergeAvailable: Boolean,
+    merging: Boolean,
+    mergeMessage: String?,
+    onSourceChanged: () -> Unit,
+    onMergeBatch: () -> Unit,
     onStartBatch: (List<BatchSpeechItem>) -> Unit
 ) {
     val context = LocalContext.current
@@ -88,6 +93,7 @@ fun BatchGenerationCard(
                     result.onSuccess { imported ->
                         sourceText = imported
                         fileLabel = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected file"
+                        onSourceChanged()
                         rebuildItems(imported, splitMode, emptyList())
                     }.onFailure {
                         importMessage = it.message ?: "File read nahi ho payi."
@@ -114,6 +120,7 @@ fun BatchGenerationCard(
                     selected = splitMode == BatchSplitMode.PARAGRAPHS,
                     onClick = {
                         splitMode = BatchSplitMode.PARAGRAPHS
+                        onSourceChanged()
                         if (sourceText.isNotBlank()) rebuildItems(sourceText, BatchSplitMode.PARAGRAPHS, items)
                     },
                     enabled = !running && !importing,
@@ -123,6 +130,7 @@ fun BatchGenerationCard(
                     selected = splitMode == BatchSplitMode.LINES,
                     onClick = {
                         splitMode = BatchSplitMode.LINES
+                        onSourceChanged()
                         if (sourceText.isNotBlank()) rebuildItems(sourceText, BatchSplitMode.LINES, items)
                     },
                     enabled = !running && !importing,
@@ -207,6 +215,18 @@ fun BatchGenerationCard(
             }
             if (running || completed > 0) {
                 Text("Generated: $completed / $total", style = MaterialTheme.typography.bodySmall)
+            }
+            mergeMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+            }
+            if (mergeAvailable && !running) {
+                Button(
+                    onClick = onMergeBatch,
+                    enabled = !merging,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (merging) "Story audio merge ho rahi hai..." else "Merge into One Story Audio")
+                }
             }
             Button(
                 onClick = { onStartBatch(items) },
