@@ -1,0 +1,64 @@
+name: uccharan Android ARM64 prototype
+
+on:
+  push:
+    branches:
+      - prototype/uccharan-android-arm64
+    paths:
+      - ".github/workflows/uccharan-android-prototype.yml"
+      - "tools/uccharan-android-prototype/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Audit and build Hindi-English ARM64 native library
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out app repository
+        uses: actions/checkout@v4
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.82.0
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+      - name: Install pinned Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Check out pinned uccharan release
+        run: |
+          git clone --depth 1 --branch v1.2.2 https://github.com/cB-Sigma/uccharan.git /tmp/uccharan
+          test "$(git -C /tmp/uccharan rev-parse HEAD)" = "115092916e32e6c039ed80592dc710311d0654f0"
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Build host library for C ABI smoke test
+        working-directory: /tmp/uccharan
+        run: cargo build --release -p uccharan-capi --no-default-features --features embed-en-us,embed-hi
+      - name: Run C ABI Hindi and English smoke test
+        run: |
+          cc -Wall -Wextra -Werror -I /tmp/uccharan/crates/uccharan-capi/include tools/uccharan-android-prototype/smoke.c -L /tmp/uccharan/target/release -luccharan -Wl,-rpath,/tmp/uccharan/target/release -o /tmp/uccharan-smoke
+          /tmp/uccharan-smoke
+      - name: Record minimal dependency graph
+        working-directory: /tmp/uccharan
+        run: cargo tree -p uccharan-capi --no-default-features --features embed-en-us,embed-hi > /tmp/uccharan-dependency-tree.txt
+      - name: Build Android arm64-v8a shared library
+        working-directory: /tmp/uccharan
+        run: cargo ndk -t arm64-v8a --platform 23 build --release -p uccharan-capi --no-default-features --features embed-en-us,embed-hi
+      - name: Assemble prototype artifact
+        run: |
+          mkdir -p dist/include dist/lib/arm64-v8a
+          cp /tmp/uccharan/crates/uccharan-capi/include/uccharan.h dist/include/
+          cp /tmp/uccharan/target/aarch64-linux-android/release/libuccharan.so dist/lib/arm64-v8a/
+          cp /tmp/uccharan/LICENSE /tmp/uccharan/NOTICE /tmp/uccharan/DATA_LICENSES.md dist/
+          cp /tmp/uccharan-dependency-tree.txt dist/
+          sha256sum dist/lib/arm64-v8a/libuccharan.so > dist/SHA256SUMS
+          file dist/lib/arm64-v8a/libuccharan.so
+      - name: Upload prototype only (not app-integrated)
+        uses: actions/upload-artifact@v4
+        with:
+          name: uccharan-hindi-english-arm64-prototype
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
