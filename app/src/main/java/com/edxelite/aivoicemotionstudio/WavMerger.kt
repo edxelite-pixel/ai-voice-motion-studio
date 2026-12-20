@@ -63,7 +63,8 @@ object WavMerger {
             target.setLength(0L)
             target.write(ByteArray(HEADER_SIZE.toInt()))
             var totalDataSize = 0L
-            val silenceBytes = targetSampleRate * 2L * SILENCE_BETWEEN_SEGMENTS_MS / 1000L
+            val rawSilenceBytes = targetSampleRate * 2L * SILENCE_BETWEEN_SEGMENTS_MS / 1000L
+            val silenceBytes = rawSilenceBytes - (rawSilenceBytes % 2L)
             infos.forEachIndexed { index, info ->
                 val convertedBytes = convertToMono(
                     sources[index], info, targetSampleRate, target
