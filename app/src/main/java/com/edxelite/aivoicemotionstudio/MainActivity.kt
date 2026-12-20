@@ -376,10 +376,19 @@ private fun StudioHome() {
                         val audioSaved = when {
                             pendingAudioUri != null -> {
                                 val uri = pendingAudioUri!!
+                                val validWav = runCatching {
+                                    context.contentResolver.openInputStream(uri)?.use {
+                                        WavFileValidator.isValidPcm16(it)
+                                    } ?: false
+                                }.getOrDefault(false)
                                 val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                                val publishedRows = runCatching {
-                                    context.contentResolver.update(uri, values, null, null)
-                                }.getOrDefault(0)
+                                val publishedRows = if (validWav) {
+                                    runCatching {
+                                        context.contentResolver.update(uri, values, null, null)
+                                    }.getOrDefault(0)
+                                } else {
+                                    0
+                                }
                                 if (publishedRows > 0) {
                                     generatedAudioUri = uri
                                     true
@@ -390,7 +399,10 @@ private fun StudioHome() {
                             }
                             pendingAudioFile != null -> {
                                 val file = pendingAudioFile!!
-                                if (file.exists() && file.length() > 44L) {
+                                val validWav = file.exists() && runCatching {
+                                    file.inputStream().use { WavFileValidator.isValidPcm16(it) }
+                                }.getOrDefault(false)
+                                if (validWav) {
                                     generatedAudioFile = file
                                     true
                                 } else {
