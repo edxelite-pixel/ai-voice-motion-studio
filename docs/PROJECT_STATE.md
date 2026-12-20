@@ -319,3 +319,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - No-install smoke test in the existing Python 3.13.5 + PyTorch/TorchAudio 2.10.0 CPU environment: temporary stdlib shim, FileLock blocked, `TORCHDYNAMO_DISABLE=1`; torch.nn forward/backward, AdamW step and TorchAudio MelSpectrogram passed. This is not an exact PyTorch 2.11.0 or ESPnet VITS training test.
 - NumPy/SciPy wheel native-library licences, exact PyTorch/TorchAudio wheel SBOM, and the complete VITS import closure remain open. No install, training, export or Android changes.
 - Full evidence: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
+
+
+### NumPy/SciPy-free VITS core feasibility — 2026-12-20
+
+- Pinned ESPnet VITS model-source audit found NumPy use in model code is relatively narrow: two `np.prod` calls, one scalar `np.log(np.exp(x)-1)`, the NumPy/Numba monotonic-alignment routine, and broad helper imports. Candidate replacements are Python `math` and a Torch-only monotonic-alignment routine.
+- Pure-Python monotonic-alignment prototype exactly matched the upstream recurrence on 7,800 random valid length combinations. Torch batch wrapper matched five variable-length cases; local CPU timing ~2 ms (200×40), ~12 ms (500×100), ~35 ms (1000×150) per sample. Not yet integrated or tested in full VITS.
+- Generic ESPnet dataset/preprocessor/collator import NumPy/SciPy/SoundFile/librosa/Omni-IO. A custom WAV-only Torch Dataset/collator could bypass them and avoid NumPy/SciPy entirely in the VITS experiment.
+- This is a promising conditional route but needs a complete import graph, alignment tests, WAV loader, exact PyTorch 2.11.0 shim test and wheel SBOM. No packages installed, no model trained, no code fork committed, no Android changes.
+- Full detail: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`.
