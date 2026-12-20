@@ -290,3 +290,8 @@ The installed Android TTS provider and its voices are third-party components gov
 - Preferred route is now a WAV-only research fork: use a project-authored SciPy WAV reader/writer for PCM WAV, lazy-load/remove augmentation-only SoundFile/librosa imports, avoid Omni-IO archive paths, and replace VITS LogMel's librosa filterbank with Torchaudio after exact-version parity tests.
 - Added package-level licence triage table, including NumPy wheel caveat (possible bundled GPL-3.0-with-GCC-exception libgfortran), and separated training environment artifacts from Android shipped runtime. No package install or environment creation is authorised yet.
 - Full evidence and exact source paths: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`. No Android code or APK changed.
+
+
+- Further pinned import search: `torch_complex` is required by the current VITS LogMel/STFT path and is Apache-2.0; SentencePiece is imported eagerly by the generic tokenizer registry but can likely be lazy-loaded/omitted for `token_type=char`; `einops`, `filelock`, `huggingface_hub`, Hydra and OmegaConf appear unrelated to the selected VITS path and are candidates for exclusion after a clean import trace.
+- Candidate minimal stack is now narrowed to Python 3.12/3.13, supported Torch + Torchaudio 2.11.0, NumPy/SciPy, PyYAML, typeguard, humanfriendly, packaging, configargparse, torch-complex, and optionally SentencePiece. This is not yet a resolved lockfile or approved installation set.
+- See the updated `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md` for package-level licence findings, exact pinned import references, and WAV-only fork scope.
