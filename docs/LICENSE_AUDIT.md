@@ -311,3 +311,30 @@ Sources:
 - Phonemis Hindi pipeline: https://github.com/software-mansion-labs/Phonemis/blob/main/src/phonemis/lang/hi/pipeline.h
 - Verbalis v0.1.1 licence and notices: https://github.com/software-mansion-labs/Verbalis/tree/v0.1.1
 - Indic-G2P Apache candidate cross-check: https://github.com/Bindkushal/indic-g2p (also uses eSpeak NG as its OOV fallback and its declared Python dependencies include phonemizer/espeakng-loader; not a clean replacement as packaged).
+
+
+## Phonemis deeper source inspection (2026-12-20)
+
+Pinned-source follow-up to the initial Phonemis review:
+
+- The Hindi pipeline source (src/phonemis/lang/hi/pipeline.h) tokenizes the original text and passes those tokens to a hybrid lexicon + neural phonemizer. It does not call eSpeak at runtime.
+- Hindi characters.h maps Devanagari graphemes and selected Latin characters to model input token IDs. The Hindi pipeline's neural grapheme mapping is therefore part of the model contract; this is not a generic IPA-input model.
+- The Hindi neural model is stored through Git LFS. The repository pointer currently reports SHA-256 dcee3272f96d7f1b7cc40c5df23060b502a5b9066f7cb20092413dff82a487f5 and size 9,194,344 bytes. The actual binary was not retrieved or independently inspected in this pass.
+- The Hindi Protophone implementation is a native C++ inference implementation with SIMD-accelerated stages and reusable scratch buffers. The normal CMake build includes this native implementation; ExecuTorch is an optional build mode, not required by the default configuration.
+- The Android script targets arm64-v8a and x86_64, uses the NDK CMake toolchain, and sets Android API 21. The README describes Verbalis as compiled into the library and no runtime dependencies. This materially improves the feasibility of a standalone native Android G2P prototype.
+- The Android build script itself has not yet been executed in our project/CI, and no Android device runtime, memory, latency, or pronunciation tests have been performed.
+- The upstream notices explicitly state that Hindi Protophone weights were trained on pronunciations generated using Misaki's eSpeak NG backend (GPL-3.0), while the authors license the resulting weights under MIT and state that they contain only learned weights. This remains a provenance/rights question requiring written clarification; this audit does not assert either automatic GPL contamination or automatic commercial clearance.
+- Commercial builds must omit the optional English POS tagger because its Brown Corpus-derived data is marked non-commercial. English phonemization can run without it, with reduced disambiguation quality.
+- Phonemis produces IPA phonemes. Its Hindi model's own input, however, is Devanagari/Latin grapheme token IDs. Mithi Tiny is a separate model with its own chars.json vocabulary and preprocessing. No direct Phonemis-to-Mithi adapter or token parity has been established; do not connect the two systems based only on both supporting Hindi.
+
+### Updated technical decision
+
+Phonemis is now a credible standalone native Android G2P prototype candidate, independent of Mithi Tiny. It is not yet cleared for commercial bundling because of the unresolved provenance of Hindi model training pronunciations. It is also not a proven Mithi Tiny frontend. The most efficient next step is to request written clarification from Software Mansion, while keeping the Android app unchanged. If clearance is not obtained, use a separately authored, permissively licensed grapheme-to-phoneme frontend or reject this model asset.
+
+Sources inspected:
+- Phonemis Hindi pipeline: https://github.com/software-mansion-labs/Phonemis/blob/main/src/phonemis/lang/hi/pipeline.h
+- Hindi grapheme-to-token map: https://github.com/software-mansion-labs/Phonemis/blob/main/src/phonemis/lang/hi/characters.h
+- Native Protophone implementation: https://github.com/software-mansion-labs/Phonemis/blob/main/src/phonemis/protophone/protophone.h
+- Android NDK build script: https://github.com/software-mansion-labs/Phonemis/blob/main/scripts/build_android.sh
+- Third-party notices: https://github.com/software-mansion-labs/Phonemis/blob/main/THIRD_PARTY_NOTICES.md
+- Mithi Tiny model card and custom vocabulary file listing: https://huggingface.co/Oomni/mithi-tiny
