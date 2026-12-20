@@ -7,12 +7,12 @@ import org.junit.Test
 class WavFileValidatorTest {
     @Test
     fun acceptsCompleteNonEmptyPcm16Wav() {
-        assertTrue(WavFileValidator.isValidPcm16(wavFile()))
+        assertTrue(WavFileValidator.isValidPcm16(wavFile().inputStream()))
     }
 
     @Test
     fun rejectsEmptyWavDataChunk() {
-        assertFalse(WavFileValidator.isValidPcm16(wavFile(payload = byteArrayOf())))
+        assertFalse(WavFileValidator.isValidPcm16(wavFile(payload = byteArrayOf()).inputStream()))
     }
 
     @Test
@@ -24,7 +24,7 @@ class WavFileValidatorTest {
     @Test
     fun rejectsNonWavAndUnsupportedAudioFormat() {
         assertFalse(WavFileValidator.isValidPcm16("not a wav".byteInputStream()))
-        assertFalse(WavFileValidator.isValidPcm16(wavFile(audioFormat = 3)))
+        assertFalse(WavFileValidator.isValidPcm16(wavFile(audioFormat = 3).inputStream()))
     }
 
     private fun wavFile(
@@ -33,7 +33,7 @@ class WavFileValidatorTest {
         sampleRate: Int = 16_000,
         bitsPerSample: Int = 16,
         payload: ByteArray = byteArrayOf(0x20, 0x03, 0xE0.toByte(), 0xFC.toByte())
-    ): java.io.ByteArrayInputStream {
+    ): ByteArray {
         val blockAlign = channels * bitsPerSample / 8
         val header = ByteArray(44)
         "RIFF".toByteArray(Charsets.US_ASCII).copyInto(header, 0)
@@ -48,7 +48,7 @@ class WavFileValidatorTest {
         put16(header, 34, bitsPerSample)
         "data".toByteArray(Charsets.US_ASCII).copyInto(header, 36)
         put32(header, 40, payload.size.toLong())
-        return (header + payload).inputStream()
+        return header + payload
     }
 
     private fun put16(bytes: ByteArray, offset: Int, value: Int) {
