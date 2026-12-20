@@ -122,3 +122,16 @@ A small ESPnet2 VITS-only source subset may be able to omit:
 - optional `[train]` dependencies for Lightning, TensorBoard, W&B, Matplotlib, NLTK, Dask, datasets, dask-jobqueue, DuckDB and torch_optimizer, if the chosen GANTrainer path and flags are confirmed not to import them.
 
 This is now the preferred research direction over installing ESPnet's published dependency groups. It requires a deliberately maintained minimal source/package subset, exact source notices, and an import-closure test. No subset has been created yet.
+
+
+## Eager GAN task import review
+
+The attested-release source for `espnet2/tasks/gan_tts.py` confirms that the stock task eagerly imports JETS and JointText2Wav in addition to VITS. Their top-level import blocks were inspected:
+
+- JETS imports PyTorch and ESPnet-local GAN/HiFi-GAN modules.
+- JointText2Wav imports PyTorch and ESPnet-local GAN/vocoder/TTS model modules.
+- Neither top-level block directly imports `librosa`, `tqdm`, `vocos`, eSpeak or a G2P package. This is not a recursive import proof; downstream local modules still need tracing.
+- The task itself imports the DIO and Energy extractor classes. The earlier source audit found `pyworld` is imported only when DIO is instantiated; the VITS config must continue to set `pitch_extract=null` and `energy_extract=null`.
+- The task imports `LogMelFbank`; its implementation reaches ESPnet's LogMel layer, which imports librosa at module scope. This remains the confirmed mandatory patch point for the selected VITS route.
+
+This narrows the reason for a custom task wrapper: it may not be needed just to avoid a new third-party package, because JETS/Joint's reviewed top-level imports are ESPnet-local. It may still be useful to reduce internal module imports, but do not create one unless the recursive trace exposes a concrete dependency or licence blocker.
