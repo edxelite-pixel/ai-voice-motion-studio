@@ -197,3 +197,12 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Follow-up: ESPnet-ONNX's own MIT notice and its trained-TTS-to-ONNX export API were verified. Current ESPnet packaging separates `train` and `tts` extras and requires Python 3.12–3.13; exact pinned dependency/SBOM review is still pending. Details and official references are in the research report. Do not install the broad `all` extra or add exporter packages to Android.
+
+
+### TTS candidate and clean-room training update
+
+- Audited the MOSS TTS family: Nano has a published Android ONNX smoke sample but its 20-language list excludes Hindi; v1.5 includes Hindi + English and cloning but is an 8B / roughly 17 GB checkpoint with no verified Android path. Neither is approved.
+- Verified ESPnet's official TTS recipe supports character tokens and `g2p=none`, so a future experiment may avoid the GPL eSpeak frontend. This still needs a custom Hindi/English Unicode normalization spec and human pronunciation testing.
+- Important limitation: ordinary single-speaker VITS is a trained-speaker model, not zero-shot voice cloning. It cannot by itself fulfil arbitrary-user My Voice; that feature still requires a separately cleared reference-conditioned engine or a costly per-profile training design.
+- The official VITS reference recipe documents testing on 4× V100 32 GB and around two weeks for the reference run. This is not a minimum hardware guarantee; no training job has been started and no dataset has been purchased.
+- Full details and references: `docs/VOICE_ENGINE_RESEARCH_2026-12-20.md`. Android app remains unchanged; no new engine or dependency has been added.
