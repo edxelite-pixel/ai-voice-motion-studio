@@ -278,3 +278,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - VITS' active LogMel implementation is the confirmed librosa dependency. Other librosa references found are in optional augmentation paths. A local eight-case Torchaudio-vs-librosa mel-filterbank comparison showed max coefficient difference no greater than 1.25e-7 across tested rates/FFT/mel settings; environment was PyTorch/torchaudio 2.10.0 CPU, not the intended ESPnet-supported versions.
 - Preferred next route is a narrowly maintained ESPnet2 VITS subset: replace the LogMel filterbank builder with Torchaudio and prove parity, omit unused Model Zoo/tqdm/optional training extras, then complete SBOM and import trace. No subset has been created and no dependency installation is authorised yet.
 - Details: `docs/ESPnet_DEPENDENCY_LICENSE_TRIAGE_2026-12-20.md`. No Android code or APK changed.
+
+
+- Follow-up source inspection at the attested ESPnet release confirmed JETS/JointText2Wav are eagerly imported by the stock GAN task, but their reviewed top-level imports are PyTorch + ESPnet-local modules; no new third-party import blocker was found there. The task still imports LogMelFbank, which reaches the librosa-based LogMel module. A custom VITS-only task wrapper is not justified yet; wait for recursive import evidence.
