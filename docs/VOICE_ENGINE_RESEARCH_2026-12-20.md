@@ -73,3 +73,57 @@ Model card: https://huggingface.co/10X-Technologies/lyric-voice-tts-hi
 - Maya 2 Native model card: https://huggingface.co/Infinix-ai/maya2-native
 - Shiprocket dataset card: https://huggingface.co/datasets/shiprocket-ai/700hrs-hindi-english-hinglish-high-quality-tts-data
 - Lyric Voice Hindi model card: https://huggingface.co/10X-Technologies/lyric-voice-tts-hi
+
+
+## Additional candidate audit — DviTTS-Nano, DviTTS full, Maya 2 Native
+
+### DviTTS-Nano — technically strong Android reference, rejected for current licence policy
+
+Official model card: https://huggingface.co/prakharkhatri/dvitts-nano
+Android implementation: https://github.com/codeprakhar25/dvitts-nano
+
+- Explicitly supports English, Hindi, Marathi, Bengali, Punjabi, Gujarati and Odia; ONNX Runtime Android Kotlin project is published.
+- Maintainer reports roughly 351 MB ONNX model folder, Snapdragon 8 Gen 3 real-time factor 0.58 and peak memory 753 MB on the Hugging Face card. The GitHub README reports 0.61 RTF and 877 MB peak memory. Treat these as maintainer benchmarks, not independent validation on our target device.
+- Nano has 18 preset voices only. It does not clone a new voice from reference audio. Full DviTTS is required for cloning.
+- The declared model licence is Apache-2.0, but its disclosed training data and preset voice speakers include CC-BY-4.0 datasets (Emilia-YODAS English subset, LibriTTS/LibriTTS-R, VCTK, Rasa, IndicVoices-R and IndicVoices training split). The shipped text frontend uses unmodified LGPL-2.1 `num2words`. Both conflict with this project's MIT / Apache / BSD-only release policy.
+- AudioSeal watermark is enabled by default. Preset voice identities are dataset speakers and cannot be used to impersonate them.
+- Decision: do not ship, bundle, or adapt Nano under current policy. Keep its Android Kotlin + ONNX architecture as a technical reference only.
+
+### Full DviTTS — cloning feature exists, but not a phone-ready route
+
+- The model card describes cloning from a 3–10 second reference recording, but the full model is listed as a CUDA GPU model; the Nano phone build does not contain cloning.
+- It shares the disclosed data/licence constraints above. No Android ARM64 full-model inference proof was found in this review.
+- Decision: not approved as our Personal Voice engine.
+
+### Maya 2 Native — cloning is a useful UX reference, not a deployable phone engine
+
+- Its official card documents reference-audio registration using a clean 3–10 second clip and exact transcript, and explicitly instructs developers to obtain speaker permission.
+- It is approximately 2.5B parameters / 5 GB BF16. Published GPU serving measurements show 7.7 GB steady GPU memory and 9.2 GB peak on a single seat; these are server GPU measurements, not Android RAM benchmarks.
+- Its release describes licensed and synthetic training speech but does not disclose dataset identities, total hours or detailed per-language composition.
+- Decision remains unchanged: no Android integration or bundling until provenance and practical on-device runtime are demonstrated.
+
+### Commercial dataset leads — not yet a model solution
+
+- FutureBeeAI advertises a 30-hour Hindi TTS monologue collection from 30 speakers, with written speaker consent and commercial licensing. It says each speaker contributes 1–2 hours; its published page does not expose a public price or sample download. This is a potential training-data lead only, not proof that a model can be trained within budget or that the dataset can be redistributed. Obtain the full licence, consent scope, source manifest, sample and quote before considering it.
+- SpeechDataAI advertises a 2,000-hour Hindi conversational collection with signed commercial-use consent at a stated $65/hour. This is a paid dataset lead, not a free/open dataset; confirm current price, rights to train and redistribute resulting weights, and whether TTS-quality paired transcripts are included before budgeting.
+
+## Personal Voice design requirements (engine-independent)
+
+- Start with an explicit user action: record a fresh sample or import a file.
+- Require a permission/ownership confirmation and warn against cloning another person's voice without permission.
+- Keep source recording, transcript and derived voice profile on-device by default; no upload or cloud training.
+- Capture or confirm an exact transcript for the reference sample where the engine needs it.
+- Run quality checks (single speaker, clear speech, sufficient duration, no music/background voices) before accepting.
+- Preview a fixed phrase before saving; allow rename, replace, delete and export.
+- Persist an engine-neutral profile manifest: profile ID, display name, creation time, audio URI, transcript, language, sample rate/channels, engine ID/version, and consent-confirmed flag. Store derived embeddings only if the selected engine exposes a documented local format.
+- The profile must be deletable with its source recording and derived data. Do not claim the user has trained a custom model when the engine only conditions on reference audio.
+- The final engine must support Hindi and English output from the same profile if cross-language voice cloning is part of the promised feature.
+
+## Updated decision
+
+No model currently passes all three gates simultaneously:
+1. MIT / Apache / BSD-only code, weights, datasets and dependency closure;
+2. offline Android ARM64 runtime at acceptable memory, speed and quality;
+3. Personal Voice support that can reuse a user's local reference recording.
+
+Do not integrate DviTTS-Nano, full DviTTS, Maya 2 Native, or VoxCPM2 as production engines at this stage. Continue searching for a compact, rights-cleared bilingual base model; in parallel, prepare only engine-neutral Personal Voice product/data contracts.
