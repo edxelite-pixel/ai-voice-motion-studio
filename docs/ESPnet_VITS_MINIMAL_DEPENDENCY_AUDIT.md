@@ -145,3 +145,33 @@ Pinned source files:
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/__init__.py
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/get_config.py
 - https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/utils/onnx_export.py
+
+
+## Follow-up static import-surface audit — task and exporter (2026-12-20)
+
+The exact pinned sources were fetched again. This narrows the next engineering decision:
+
+### ESPnet training task
+
+- `espnet2/bin/gan_tts_train.py` imports `GANTTSTask` directly.
+- At pinned ESPnet commit `1f9fddf3563da16169b051287cfad3922cfb8e4d`, `espnet2/tasks/gan_tts.py` imports `JETS` and `JointText2Wav` at module import time in addition to `VITS`; its class-choice registry exposes all three. Therefore selecting `tts=vits` in YAML does not prevent those modules from being imported.
+- A minimal VITS-only task wrapper could remove those two imports and register only VITS, but this is not yet justified: the transitive imports of the two unwanted model modules and the rest of the task's import graph have not been executed in a clean environment. Do not create a fork/wrapper until a real import trace or exact missing dependency proves the need.
+
+### ESPnet-ONNX exporter
+
+- At pinned exporter commit `3c2cb0dafd885746073831ef4dd97d13aa8d61e1`, `espnet_onnx/__init__.py` imports ASR and TTS public APIs; `espnet_onnx/export/__init__.py` imports both ASR and TTS exporters.
+- The TTS model registry imports JETS, JointText2Wav, FastSpeech2, Tacotron2 and HiFiGAN/MelGAN/ParallelWaveGAN/StyleMelGAN vocoders alongside VITS. A normal import of the VITS adapter through the package hierarchy therefore executes unrelated model imports.
+- The VITS adapter itself imports `get_pos_emb` from the ASR exporter layer package. This is another cross-subsystem edge that must be traced before deciding whether a minimal exporter subset is small and clean enough to vendor.
+- The adapter's ONNX graph uses PyTorch operations including `torch._check`, and the export code targets opset 18 with dynamo export. This remains a graph-compatibility risk for the selected Android ONNX Runtime version; no graph has been generated or run on Android.
+
+### Revised decision
+
+The route remains conditional research only. Both training and export currently have eager-import surfaces wider than the VITS-only configuration. The next honest gate is a disposable, clean Python environment with optional G2P/frontend packages absent, followed by import tracing for (a) ESPnet VITS training and (b) ESPnet VITS ONNX export. Since no environment is being installed until the complete dependency licence inventory is planned, this audit stops at static evidence. No dependencies were installed, no code was vendored, no training was run, and no Android files changed.
+
+Pinned source references:
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/tasks/gan_tts.py
+- https://github.com/espnet/espnet/blob/1f9fddf3563da16169b051287cfad3922cfb8e4d/espnet2/bin/gan_tts_train.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/__init__.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/__init__.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/__init__.py
+- https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/tts_models/vits.py
