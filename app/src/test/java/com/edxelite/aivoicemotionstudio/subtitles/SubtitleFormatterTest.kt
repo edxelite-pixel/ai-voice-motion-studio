@@ -13,7 +13,7 @@ class SubtitleFormatterTest {
 
         assertEquals(
             "1\n00:00:00,000 --> 00:00:01,250\nनमस्ते\n\n" +
-                "2\n01:00:00,005 --> 01:00:00,005\nHello\n\n",
+                "2\n00:00:01,250 --> 01:00:00,005\nHello\n\n",
             SubtitleFormatter.format(cues, SubtitleFormat.SRT)
         )
     }
