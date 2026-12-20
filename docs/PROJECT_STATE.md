@@ -94,3 +94,10 @@ The installed Android TTS provider and its voices are third-party components gov
 - The published Tiny setup requires `espeakng-loader` and `phonemizer-fork`; eSpeak NG is GPL-3.0-or-later and remains a policy blocker. Mithi v2 Flash source independently shows eSpeak G2P used for non-English languages and as an English fallback, but the Tiny `run.py` source was not available in readable form during this pass, so Tiny's exact call graph remains unverified.
 - ONNX Android compatibility, graph operators, preprocessing parity, memory, latency and output quality have not been tested. The model card does not provide a complete speech-training corpus/speaker-rights manifest.
 - **Decision: Mithi Tiny remains research-only and is not approved for shipping or Android integration.** No model or ONNX runtime was added to the app. See `docs/LICENSE_AUDIT.md` for the exact artifact inventory, dependency findings and remaining verification gates.
+
+
+### Community Mithi v1 Flash ONNX route (2026-12-20)
+
+- Found an independent community ONNX conversion pack for Mithi v1 Flash, prepared for the Rustle Android app. It has Apache-2.0 LICENSE/NOTICE, three ONNX graphs and runtime constants; the author reports desktop CPU graph validation and Gujarati/English listening checks, not Android device validation.
+- Its optional `no-bert` path skips IndicBERT assets, but its text frontend is explicitly not bundled and still needs phoneme IDs. The integration notes point to upstream eSpeak NG + Misaki and flag eSpeak's GPL-3.0 licence. Therefore this does not clear our primary licence blocker.
+- **Research reference only, not approved for integration.** Need a clean permissive G2P/frontend, exact artifact/source/hash audit, Hindi quality checks and real Android benchmark before any adoption. See `docs/LICENSE_AUDIT.md`.
