@@ -338,3 +338,12 @@ SciPy has the same artifact-level issue: its source package's BSD label does not
 - No source fork, dependency patch or lockfile created.
 - No model trained or exported.
 - No Android application code changed and no APK build was needed.
+
+
+### PyTorch typing dependency: source-level confirmation
+
+A direct read of the pinned PyTorch v2.11.0 `torch/__init__.py` confirms that it imports `deprecated`, `ParamSpec` and `TypeIs` from `typing_extensions` at module import time. This is not merely an optional package-metadata edge: a normal `import torch` reaches the PSF-2.0 dependency immediately. Removing it would require a project-authored compatibility shim or a maintained PyTorch patch, followed by a full source search for all typing-extension symbols and CPU/CUDA import + training regression tests. A `--no-deps` install alone will not work.
+
+Pinned source inspected: https://raw.githubusercontent.com/pytorch/pytorch/v2.11.0/torch/__init__.py
+
+The source-level finding makes the PSF-2.0 mismatch a confirmed runtime blocker for the unmodified PyTorch 2.11.0 package. No shim or PyTorch patch has been attempted.
