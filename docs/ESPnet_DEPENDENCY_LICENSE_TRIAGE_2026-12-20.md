@@ -250,3 +250,23 @@ This is an import-informed hypothesis, not a lockfile or install instruction:
 The selected PyTorch/TorchAudio wheels still require an exact binary SBOM. PyTorch's own licence is BSD-3-Clause and TorchAudio's is BSD-2-Clause, but do not infer that every binary bundled in a CUDA/CPU wheel shares those licences. Likewise, the NumPy wheel's platform-specific BLAS/compiler runtime closure must be recorded. The first clean-room experiment should keep these training wheels in an isolated workstation environment and must not copy them into the Android application.
 
 Torchaudio 2.11 also changed audio I/O: `torchaudio.load()` and `torchaudio.save()` are thin wrappers around TorchCodec. Avoid those APIs in the WAV-only reader/writer; use the separately audited SciPy WAV adapter instead.
+
+
+## SciPy WAV adapter feasibility smoke test
+
+A local no-install prototype check was run with the pre-existing SciPy 1.17.0 environment (not the future pinned training environment):
+
+- PCM16 WAV: exact integer round-trip and 22,050 Hz sample-rate preservation.
+- IEEE float32 WAV: exact float round-trip and sample-rate preservation.
+- PCM24 WAV: SciPy returns signed int32 samples left-aligned in 32 bits; conversion to float32 must divide by (2^{31}), not (2^{23}).
+- SciPy's writer supports PCM integer types and IEEE float types; the clean-room adapter can standardize training files to PCM16 or float32 WAV and reject unsupported encodings explicitly.
+
+This confirms a simple WAV-only adapter is technically practical for the initial experiment. It does not yet cover all ESPnet reader semantics (multi-column concatenation, seeking, subtype reporting, missing-audio sentinel, output writing, and edge-case clipping). Those behaviours need focused unit tests before replacing the upstream reader. The adapter must preserve sample rate, channel layout and normalized amplitude; it must reject compressed/unsupported formats rather than silently decode through an unreviewed codec.
+
+Recommended first-version scope:
+- Accept local PCM16, PCM24, PCM32 and IEEE float32 WAV input.
+- Convert all inputs to float32 in ([-1,1]), with exact signed-integer scaling and clipping checks.
+- Support mono and interleaved multi-channel arrays.
+- Support start/end sample slicing and concatenation only if the selected recipe requires them.
+- Write only PCM16 or IEEE float32 WAV.
+- No FLAC/OGG/MP3, no pipe commands, no SoundFile fallback.
