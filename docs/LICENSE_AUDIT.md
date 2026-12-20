@@ -64,3 +64,34 @@ No candidate in this review passes every project requirement at once: MIT/Apache
 Do not select a model solely because its Hugging Face license field says apache-2.0. A model's declared license does not automatically clear the datasets, preset voices, phonemizer, tokenizer, normalizer or runtime dependencies used with it.
 
 Next action: continue looking for a Hindi/English model with explicit MIT/Apache-only data and voice provenance, or evaluate a deliberately authored/licensed dataset and model path. Until then, keep the synthesis button disabled.
+
+
+## Personal voice / voice adaptation candidates checked on 2026-12-20
+
+The My Voice requirement is stricter than ordinary voice cloning: the user should be able to adapt/train a personal model from consented recordings, and the complete software + pretrained checkpoint + dataset + dependency chain must satisfy the project's MIT/Apache-2.0/BSD policy. A permissive code repository alone is not sufficient.
+
+| Candidate | Useful technical facts | License / provenance / platform finding | Decision |
+|---|---|---|---|
+| [VoxCPM2](https://github.com/OpenBMB/VoxCPM) | Apache-2.0 code and weights; official project lists Hindi among 30 languages; supports LoRA and full fine-tuning using around 5–10 minutes of audio. The official performance table reports about 8 GB VRAM for the 2B model. | **Training-data provenance is not disclosed.** In official issue #238, a project contributor says the team cannot disclose specific dataset details. A community ONNX CPU export is not an official Android deployment and its report lists only Chinese, English and Japanese cloning. | **Best technical research candidate, but blocked / not approved for shipping** under our provenance policy. Could be used only for isolated feasibility tests if we do not redistribute it and after reviewing all dependencies; do not bundle weights or integrate into the app. |
+| [OpenVoice V1/V2](https://github.com/OpenVoice-AI/OpenVoice) | Repository says V1/V2 are MIT and free for commercial use. It clones timbre from reference audio (zero-shot/reference-based), rather than providing the requested personal fine-tuning workflow. | V2's documented native language list is English, Spanish, French, Chinese, Japanese and Korean; Hindi is not listed. It depends on a base TTS stack whose exact checkpoints and assets must be separately audited. | **Not selected** for My Voice: wrong adaptation mode and Hindi gap. |
+| [GPT-SoVITS](https://github.com/bilibili/GPT-SoVITS) | Repository code is MIT; supports few-shot fine-tuning with roughly one minute of audio in its published workflow. | Its current documented cross-lingual languages are English, Japanese, Korean, Cantonese and Chinese; Hindi is not listed. Pretrained checkpoint and bundled tool/data assets require separate audit; the full workflow is desktop/Python/GPU oriented, not a ready Android runtime. | **Reject for current Hindi requirement.** Reconsider only if Hindi support and the complete asset/runtime license chain are independently established. |
+| [StyleTTS2](https://github.com/yl4579/StyleTTS2) | Training code is MIT and supports custom-dataset training. | Its README warns the default inference path depends on a GPL-licensed package; an alternative MIT package using gruut is documented with a quality mismatch. Pretrained model voice-use conditions and training assets need separate review. No ready Android deployment path established. | **Not cleared.** Do not use default inference chain or pretrained voices. |
+| [Qwen3-TTS Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) | Apache-2.0 model card; supports reference-audio cloning and is described as a fine-tuning base. | Official language list has 10 languages and does not include Hindi. It is primarily reference-audio cloning, not the requested ready Hindi personal fine-tuning workflow. 0.6B is still a substantial mobile workload. | **Not selected** for Hindi My Voice. |
+
+### Important findings and next decision
+
+1. **VoxCPM2 is the closest technical match** found so far: Hindi + English potential, Apache-2.0 declared weights/code, and documented speaker fine-tuning. However, the maintainers explicitly declined to disclose their training dataset details. This fails our clear-provenance gate; do not ship it or represent it as licence-cleared.
+2. A community CPU/ONNX export does not establish an official Android-ready stack. Its published issue report does not demonstrate Hindi support, so it cannot be treated as a solution for this app.
+3. OpenVoice's MIT licence is promising, but reference-audio cloning is not the same as training a persistent personal voice model; Hindi is not in the documented V2 native language list.
+4. GPT-SoVITS has a fine-tuning workflow but its published language support excludes Hindi. Its model checkpoints, ASR/denoising tools, vocoders, and other downloaded assets need their own provenance and licence review.
+5. Training a high-quality 2B neural TTS model directly on a typical Android phone is not currently a realistic baseline. Keep the product goal offline/no paid cloud, but evaluate an **offline desktop preparation/training path with local model import into Android** as a practical fallback. This is a feasibility direction, not a final architecture decision.
+6. No personal voice candidate is approved for integration as of this review. Keep recording import, consent UI and training controls out of the production app until the training stack is selected and audited.
+
+Sources reviewed:
+- VoxCPM official repository and fine-tuning guide: https://github.com/OpenBMB/VoxCPM and https://voxcpm.readthedocs.io/en/latest/finetuning/finetune.html
+- VoxCPM maintainers' training-data clarification: https://github.com/OpenBMB/VoxCPM/issues/238
+- VoxCPM community ONNX report: https://github.com/OpenBMB/VoxCPM/issues/254
+- OpenVoice official repository: https://github.com/OpenVoice-AI/OpenVoice
+- GPT-SoVITS official repository: https://github.com/bilibili/GPT-SoVITS
+- StyleTTS2 official repository: https://github.com/yl4579/StyleTTS2
+- Qwen3-TTS 0.6B Base model card: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
