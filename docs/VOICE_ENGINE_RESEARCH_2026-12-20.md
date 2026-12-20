@@ -270,3 +270,14 @@ References:
 - `omniio` is the current MIT replacement for redistribution-restricted kaldiio. The rest of the direct/transitive dependency closure remains unaudited.
 - Full static findings, source links and exact next gate are in `docs/ESPnet_VITS_MINIMAL_DEPENDENCY_AUDIT.md`.
 - Decision remains conditional research only: no environment installation, SBOM, training, dataset purchase, Android dependency or APK change in this pass.
+
+
+## ONNX export feasibility update
+
+- The official ESPnet-ONNX repository explicitly lists VITS as a supported TTS architecture and contains a dedicated `OnnxVITSModel` exporter adapter.
+- `TTSModelExport.export()` accepts an ESPnet `Text2Speech` inference object; its model dispatch checks for the ESPnet VITS class and constructs the ONNX VITS adapter. The upstream README demonstrates a VITS export/inference flow, and the demo uses an LJSpeech VITS model.
+- The exporter repository declares MIT in its README. This is a positive licence finding for that exporter source only; its pinned transitive dependency closure still needs an SBOM.
+- The documented VITS export config has a default maximum sequence length of 512. We must test longer-text handling and chunking for this app.
+- This closes the earlier question of whether ESPnet-ONNX has a VITS exporter at all. It does **not** prove that our future Hindi/English model exports cleanly, that its graph uses only Android-supported operators, or that inference meets target-phone memory/latency/thermal limits.
+- Exact upstream exporter snapshot inspected: `espnet/espnet_onnx` commit `3c2cb0dafd885746073831ef4dd97d13aa8d61e1` (README identifies MIT; repository reports PyPI version 0.2.1).
+- References: https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/README.md ; https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/export_tts.py ; https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/espnet_onnx/export/tts/models/tts_models/vits.py ; https://github.com/espnet/espnet_onnx/blob/3c2cb0dafd885746073831ef4dd97d13aa8d61e1/docs/TTSModelDetail.md
