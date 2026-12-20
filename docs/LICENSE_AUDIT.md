@@ -282,3 +282,32 @@ Sources:
 - Community Mithi v1 Flash ONNX runtime pack and integration sketch: https://huggingface.co/chintan992/rustle-tts-mithi-v1-flash
 - Upstream Mithi v1 Flash model card: https://huggingface.co/Oomni/mithi-v1-flash
 - ONNX Runtime Android package metadata (MIT): https://central.sonatype.com/artifact/com.microsoft.onnxruntime/onnxruntime-android
+
+
+## Phonemis G2P frontend candidate audit (2026-12-20)
+
+### Confirmed technical fit
+
+- Software Mansion's Phonemis repository declares MIT and explicitly lists Hindi (`hi`) and English (`en-us`, `en-gb`) among supported languages.
+- It is a C++20 library with an Android NDK build script targeting `arm64-v8a` and `x86_64`; the script builds static libraries. This is a real Android-native path, not a Python-only frontend.
+- Phonemis bundles xsimd (BSD-3-Clause) and uses Verbalis v0.1.1 (MIT) as its text-normalization dependency. Verbalis also carries a Unicode Character Database table under Unicode License v3 and a Chinese-only cn2an port under MIT. These notices are disclosed upstream.
+- Phonemis's own English lexicons are sourced from Misaki gold/silver dictionaries under Apache-2.0. Its English neural phonemizer is trained from those Misaki dictionaries. The English POS tagger is derived from Brown Corpus material marked non-commercial; the upstream README explicitly says to omit the tagger in commercial products. The tagger is optional, so it must be excluded from any commercial build.
+- The Hindi pipeline is a tokenizer plus a hybrid phonemizer (lexicon + neural fallback); the Hindi pipeline source itself does not call eSpeak at runtime.
+
+### Critical Hindi model provenance issue
+
+- Phonemis's own `THIRD_PARTY_NOTICES.md` says its neural phonemizer models for non-English languages were trained on pronunciations generated with Misaki's eSpeak NG backend, and identifies eSpeak NG as GPL-3.0. Hindi is in this non-English group.
+- The same notice states that the resulting model files are MIT and contain only learned weights, not eSpeak code or dictionaries. That is the upstream author's stated licence position, but the exact training-data/derived-weight rights and provenance have not been independently established for our strict policy. Treat this as **unresolved pending clarification**, not as an automatic GPL violation and not as an automatic clearance.
+- The Hindi model binary in the public Git tree is represented by a Git LFS pointer in the API listing; the exact model bytes, hash, training recipe, and phoneme inventory were not validated in this review.
+- Phonemis outputs IPA phonemes. Mithi Tiny consumes a model-specific token/character vocabulary. No compatibility mapping has been proven between Phonemis Hindi output and Mithi Tiny's `chars.json` / training-time input representation. Even a legally usable frontend would need exact vocabulary parity and pronunciation-quality tests.
+
+### Current decision
+
+**Phonemis is a strong independent G2P candidate for a standalone native Android Hindi/English frontend, but is NOT yet approved for inclusion and is NOT yet a proven Mithi Tiny replacement.** The source/runtime dependency chain looks substantially cleaner than eSpeak-based Python phonemizers, and the optional non-commercial English tagger can be omitted. Before adoption, obtain written clarification from Software Mansion about the commercial-use rights/provenance of Hindi Protophone weights trained from eSpeak-generated pronunciations; retrieve and hash the exact Hindi model asset; pin the Phonemis and Verbalis commits; audit the exact compiled source closure and notices; and test Android NDK builds and Hindi/English output. Separately, compare Phonemis IPA output with Mithi Tiny's expected token IDs; if they differ, do not feed it into Mithi weights without a validated conversion/retraining path.
+
+Sources:
+- Phonemis source, Android build script, and README: https://github.com/software-mansion-labs/Phonemis
+- Phonemis third-party notices and model-data provenance: https://github.com/software-mansion-labs/Phonemis/blob/main/THIRD_PARTY_NOTICES.md
+- Phonemis Hindi pipeline: https://github.com/software-mansion-labs/Phonemis/blob/main/src/phonemis/lang/hi/pipeline.h
+- Verbalis v0.1.1 licence and notices: https://github.com/software-mansion-labs/Verbalis/tree/v0.1.1
+- Indic-G2P Apache candidate cross-check: https://github.com/Bindkushal/indic-g2p (also uses eSpeak NG as its OOV fallback and its declared Python dependencies include phonemizer/espeakng-loader; not a clean replacement as packaged).
