@@ -33,6 +33,32 @@ class SubtitleGeneratorTest {
         assertEquals(2_000L, cues.last().endMs)
     }
 
+    @Test
+    fun bestEffortFallsBackWhenSpeechRangesAreInvalid() {
+        val cues = SubtitleGenerator.generateBestEffort(
+            text = "Hello. World.",
+            durationMs = 2_000,
+            sampleRateInHz = 1_000,
+            ranges = listOf(SpeechRange(start = 0, end = 5, frame = -1))
+        )
+
+        assertEquals(2, cues.size)
+        assertEquals(0L, cues.first().startMs)
+        assertEquals(2_000L, cues.last().endMs)
+    }
+
+    @Test
+    fun bestEffortReturnsNoCuesInsteadOfThrowingWhenDurationIsTooShort() {
+        val cues = SubtitleGenerator.generateBestEffort(
+            text = "One. Two.",
+            durationMs = 1,
+            sampleRateInHz = 0,
+            ranges = emptyList()
+        )
+
+        assertTrue(cues.isEmpty())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsZeroDuration() {
         SubtitleGenerator.generate("Hello", 0)
