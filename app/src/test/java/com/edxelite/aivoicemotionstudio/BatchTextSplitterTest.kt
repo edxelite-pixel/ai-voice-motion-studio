@@ -7,7 +7,7 @@ class BatchTextSplitterTest {
     @Test
     fun paragraphModeSplitsOnlyOnBlankLines() {
         assertEquals(
-            listOf("First paragraph\ncontinues here.", "Second paragraph.", "Third paragraph."),
+            listOf("First paragraph\ncontinues here.", "Second paragraph.\nThird paragraph."),
             BatchTextSplitter.paragraphs(
                 "  First paragraph\r\ncontinues here.\r\n \r\n\r\nSecond paragraph.\rThird paragraph.  "
             )
