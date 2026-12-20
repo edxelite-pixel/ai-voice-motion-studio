@@ -231,12 +231,6 @@ private fun StudioHome() {
                         pendingAudioDescriptor = null
                         pendingSpeechText = ""
                         generating = false
-                        if (batchRunning) {
-                            batchRunning = false
-                            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
-                            tts.setSpeechRate(speed)
-                            ttsStatus = "Batch ${batchIndex + 1} par speech error aaya; baaki files nahi banayi gayi."
-                        }
                         batchRunning = false
                         tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
                         tts.setSpeechRate(speed)
@@ -376,12 +370,6 @@ private fun StudioHome() {
                         pendingSpeechText = ""
                         generating = false
                         if (batchRunning) {
-                            batchRunning = false
-                            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
-                            tts.setSpeechRate(speed)
-                            ttsStatus = "Batch ${batchIndex + 1} par speech error aaya; baaki files nahi banayi gayi."
-                        }
-                        if (batchRunning) {
                             batchCompleted += 1
                             batchIndex += 1
                             if (batchIndex < batchQueue.size) {
@@ -414,6 +402,12 @@ private fun StudioHome() {
                         pendingAudioName = null
                         pendingSpeechText = ""
                         generating = false
+                        if (batchRunning) {
+                            batchRunning = false
+                            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                            tts.setSpeechRate(speed)
+                            ttsStatus = "Batch ${batchIndex + 1} par speech error aaya; baaki files nahi banayi gayi."
+                        }
                     }
                 }
             }
@@ -432,6 +426,12 @@ private fun StudioHome() {
                         pendingAudioName = null
                         pendingSpeechText = ""
                         generating = false
+                        if (batchRunning) {
+                            batchRunning = false
+                            tts.voice = tts.voices.orEmpty().firstOrNull { it.name == selectedVoiceName }
+                            tts.setSpeechRate(speed)
+                            ttsStatus = "Batch ${batchIndex + 1} par speech error aaya; baaki files nahi banayi gayi."
+                        }
                     }
                 }
             }
