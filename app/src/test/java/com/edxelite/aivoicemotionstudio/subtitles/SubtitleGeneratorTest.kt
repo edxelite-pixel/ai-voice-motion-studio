@@ -18,12 +18,12 @@ class SubtitleGeneratorTest {
     @Test
     fun rangeBasedCuesUseSpeechFrameOffsets() {
         val cues = SubtitleGenerator.generateFromRanges(
-            text = "Hello world",
+            text = "Hello. World.",
             durationMs = 2_000,
             sampleRateInHz = 1_000,
             ranges = listOf(
                 SpeechRange(start = 0, end = 5, frame = 100),
-                SpeechRange(start = 6, end = 11, frame = 800)
+                SpeechRange(start = 7, end = 12, frame = 800)
             )
         )
 
