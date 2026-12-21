@@ -1,4 +1,5 @@
 name: PyTorch Scalar x86 SLEEF Patch Check
+# Re-run after correcting the CPU runtime target to torch_cpu.
 
 on:
   push:
