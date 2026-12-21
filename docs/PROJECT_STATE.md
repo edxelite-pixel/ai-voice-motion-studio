@@ -556,3 +556,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Run #20 (`50816789586`) patch-validation passed; exact PyTorch v2.16.0 checkout, guarded patch, configure-only and C10 compile all passed. The full `torch_cpu` compile step remained in progress at the latest check; the C++ tensor/autograd smoke step had not started. No new result can yet be claimed.
 - The previous full CPU runtime compile in run #12 remains the verified result; the earlier smoke failure from run #16 remains unresolved. Do not claim the tensor/autograd test passes until a run emits the explicit PASS marker and succeeds.
 - No Python Torch package was installed, no ESPnet VITS forward/backward test or training was run, and no Android code/APK changed. Latest verified Android build remains #100.
+
+
+### PyTorch scalar smoke-test path correction (2026-12-21)
+
+- Diagnostic run #20 (`50816789586`) compiled and linked `torch_cpu`; its binary checks again found no direct SLEEF/libgomp dependency and no unresolved SLEEF symbols. The tensor/autograd smoke step failed before the executable was compiled or run.
+- Root cause identified from the pinned PyTorch v2.16.0 `aten/src/ATen/CMakeLists.txt`: `Config.h` is generated into the source tree at `aten/src/ATen/Config.h`, not `build/aten/src/ATen/Config.h`. The workflow's precondition checked the wrong location, so this was a workflow path error, not an autograd failure.
+- Corrected the workflow to check the source-tree generated header, explicitly capture compiler output/status, and include smoke build/runtime/dependency diagnostics in the artifact. Fix commit: `db5022931c1f553db55959ae391ead9c76b27051`.
+- A fresh run against this corrected commit is still required. No Python package/import, ESPnet VITS forward/backward, training or Android build has been run. Latest verified Android build remains #100.
