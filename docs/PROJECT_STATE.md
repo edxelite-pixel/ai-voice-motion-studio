@@ -486,3 +486,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Still unbuilt: must inspect generated capability lists, compile commands, symbols and ELF dependencies, then run tensor math/autograd and patched ESPnet VITS forward/backward tests and measure throughput. No PyTorch package install or training has happened.
 - Full details and exact source pins: docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md.
 - No Android code change and no APK build; latest verified app build remains #100.
+
+
+### Guarded PyTorch scalar-x86 SLEEF patch CI passed (2026-12-21)
+
+- Added a research-only patch script pinned to PyTorch v2.16.0 commit 27e20e8715c941909a0fabc8d9efb408936a04b1. It skips ATen SLEEF setup only for Linux x86_64 + USE_CPU_VECTORIZATION=0 + USE_LLVM disabled; other configurations preserve upstream behavior.
+- Added tests for guard conditions, unexpected source shape and re-application, plus a dedicated workflow that checks out the exact PyTorch CMake file and validates/applies the patch.
+- Workflow run #2 (50715385023) passed: 3 unit tests, Python syntax checks, exact upstream source checkout, dry-run and patch application.
+- This confirms patch reproducibility, not a PyTorch build. No CMake configure, compile, binary/ELF audit, Torch install, VITS run or training benchmark has happened. SLEEF remains unapproved until those gates pass.
+- Files: research/torch_source_build/README.md, patch_scalar_x86_sleef.py, tests/test_patch_scalar_x86_sleef.py, .github/workflows/torch-source-build-patch.yml.
+- Android app code is unchanged; latest verified Android app build remains #100.
