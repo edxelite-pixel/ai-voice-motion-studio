@@ -21,6 +21,8 @@ def maximum_path(neg_x_ent: torch.Tensor, attn_mask: torch.Tensor) -> torch.Tens
 
     device, output_dtype = neg_x_ent.device, neg_x_ent.dtype
     batch, max_ty, max_tx = neg_x_ent.shape
+    if batch == 0 or max_ty == 0 or max_tx == 0:
+        return torch.zeros_like(neg_x_ent)
 
     values = neg_x_ent.detach().to(device="cpu", dtype=torch.float32).contiguous().clone()
     paths = torch.zeros((batch, max_ty, max_tx), dtype=torch.int32, device="cpu")
