@@ -1,4 +1,5 @@
-"""Experimental VITS monotonic-alignment compatibility package."""
-from .maximum_path import maximum_path
+"""Experimental VITS monotonic-alignment compatibility package.
 
-__all__ = ["maximum_path"]
+Import vits_alignment.maximum_path explicitly when the Torch wrapper is needed.
+The compiled extension itself can be tested without importing Torch or NumPy.
+"""
