@@ -304,6 +304,19 @@ def main() -> None:
             "record_integrity": record,
             "license_notice_files": license_candidates,
             "license_related_paths": license_related_paths,
+            "license_notice_size_bytes": len(license_text.encode("utf-8")),
+            "license_notice_sha256": hashlib.sha256(
+                license_text.encode("utf-8")
+            ).hexdigest() if license_text else None,
+            "license_notice_markers": {
+                "gpl": bool(re.search(r"\\bGPL\\b|GNU General Public License", license_text, re.I)),
+                "gcc_runtime_exception": "GCC Runtime Library Exception" in license_text,
+                "openmp": "OpenMP" in license_text,
+                "intel": "Intel" in license_text,
+                "university_of_illinois": "University of Illinois" in license_text,
+                "boost_software_license": "Boost Software License" in license_text,
+                "sleef": "SLEEF" in license_text,
+            },
             "bundled_license_entries": bundled,
             "bundled_licenses_outside_allowlist": [
                 item for item in bundled if not item["allowlist_match"]
