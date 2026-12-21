@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: MIT
+"""Audit a downloaded PyTorch CPU wheel without installing it.
+
+The report verifies wheel RECORD integrity, hashes the artifact, inventories
+bundled licence declarations, captures Python runtime requirements, and lists
+ELF DT_NEEDED entries for native shared libraries. It is a triage report, not
+a legal opinion or a complete SBOM.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import zipfile
+from email.parser import Parser
+from pathlib import Path
+
+ALLOWED = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSD-Source-Code"}
+SYSTEM_LIBS = {
+    "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0",
+    "librt.so.1", "libutil.so.1", "libresolv.so.2", "libgcc_s.so.1",
+    "libstdc++.so.6", "ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1",
+}
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_record(archive: zipfile.ZipFile, record_name: str) -> dict:
+    errors = []
+    checked = 0
+    with archive.open(record_name) as stream:
+        rows = csv.reader(line.decode("utf-8") for line in stream)
+        for name, hash_field, size_field in rows:
+            if name == record_name:
+                continue
+            try:
+                data = archive.read(name)
+            except KeyError:
+                errors.append(f"missing RECORD entry: {name}")
+                continue
+            if size_field and len(data) != int(size_field):
+                errors.append(f"size mismatch: {name}")
+            if hash_field:
+                algorithm, encoded = hash_field.split("=", 1)
+                digest = hashlib.new(algorithm, data).digest()
+                actual = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+                if actual != encoded:
+                    errors.append(f"hash mismatch: {name}")
+            checked += 1
+    return {"files_checked": checked, "errors": errors, "valid": not errors}
+
+
+def parse_bundled_licenses(text: str) -> list[dict]:
+    matches = list(re.finditer(
+        r"(?m)^Name: (.+)\nLicense: (.+)\nFiles: (.*?)(?=\n\nName: |\Z)",
+        text,
+        re.S,
+    ))
+    records = []
+    for match in matches:
+        name, license_name, remainder = match.groups()
+        records.append({
+            "name": name.strip(),
+            "license": license_name.strip(),
+            "files": [part.strip() for part in re.split(r",\s*\n?\s*", remainder) if part.strip()],
+            "allowlist_match": license_name.strip() in ALLOWED,
+        })
+    return records
+
+
+def inspect_elf_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dict:
+    readelf = shutil.which("readelf")
+    if not readelf:
+        return {"available": False, "reason": "readelf not found"}
+    results = []
+    unresolved = set()
+    with tempfile.TemporaryDirectory(prefix="torch-wheel-elf-") as temp:
+        root = Path(temp)
+        for member in members:
+            if not member.endswith(".so") and ".so." not in member:
+                continue
+            destination = root / Path(member).name
+            destination.write_bytes(archive.read(member))
+            proc = subprocess.run(
+                [readelf, "-d", str(destination)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            needed = re.findall(r"Shared library: \[(.+?)\]", proc.stdout)
+            for dependency in needed:
+                if dependency not in SYSTEM_LIBS and dependency not in {
+                    Path(item).name for item in members
+                }:
+                    unresolved.add(dependency)
+            results.append({
+                "member": member,
+                "readelf_exit": proc.returncode,
+                "needed": needed,
+            })
+    return {
+        "available": True,
+        "libraries": results,
+        "unresolved_needed_names": sorted(unresolved),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("wheel", type=Path)
+    parser.add_argument("--output", type=Path, default=Path("torch_cpu_wheel_audit.json"))
+    args = parser.parse_args()
+
+    wheel = args.wheel.resolve()
+    report = {
+        "artifact": wheel.name,
+        "size_bytes": wheel.stat().st_size,
+        "sha256": sha256_file(wheel),
+        "installed": False,
+        "legal_approval": False,
+    }
+
+    with zipfile.ZipFile(wheel) as archive:
+        names = archive.namelist()
+        dist_info = next(
+            (name.split("/")[0] for name in names if name.endswith(".dist-info/METADATA")),
+            None,
+        )
+        if dist_info is None:
+            raise RuntimeError("wheel METADATA not found")
+        metadata_text = archive.read(f"{dist_info}/METADATA").decode("utf-8", "replace")
+        metadata = Parser().parsestr(metadata_text)
+        record_name = f"{dist_info}/RECORD"
+        record = verify_record(archive, record_name)
+
+        license_candidates = [
+            name for name in names
+            if name.lower().endswith("/license.txt")
+            and ".dist-info/" in name
+        ]
+        bundled = []
+        license_text = ""
+        if license_candidates:
+            license_text = archive.read(license_candidates[0]).decode("utf-8", "replace")
+            bundled = parse_bundled_licenses(license_text)
+
+        native = [
+            name for name in names
+            if name.endswith(".so") or ".so." in name
+        ]
+        report.update({
+            "metadata": {
+                "name": metadata.get("Name"),
+                "version": metadata.get("Version"),
+                "license_expression": metadata.get("License-Expression"),
+                "license_field": metadata.get("License"),
+                "requires_python": metadata.get("Requires-Python"),
+                "requires_dist": metadata.get_all("Requires-Dist", []),
+            },
+            "record_integrity": record,
+            "license_notice_file": license_candidates[0] if license_candidates else None,
+            "bundled_license_entries": bundled,
+            "bundled_licenses_outside_allowlist": [
+                item for item in bundled if not item["allowlist_match"]
+            ],
+            "native_shared_objects": native,
+            "elf_dependencies": inspect_elf_dependencies(archive, native),
+        })
+
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    if not report["record_integrity"]["valid"]:
+        raise SystemExit("Wheel RECORD integrity check failed")
+
+
+if __name__ == "__main__":
+    main()
