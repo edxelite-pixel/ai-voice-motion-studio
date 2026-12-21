@@ -339,3 +339,30 @@ the full ESPnet VITS forward/backward path, or the exact PyTorch 2.11 runtime.
 Windows/Linux extension build compatibility is now verified for the tested
 Python 3.13 toolchain. The candidate remains experimental until the full model
 and build-SBOM gates pass.
+
+
+## Follow-up: full waveform STFT-to-logmel forward/backward parity — 2026-12-21
+
+The earlier matrix-only test was extended through a complete random-waveform
+STFT -> magnitude -> mel projection -> clamp -> log10 path. The STFT settings
+match the pinned ESPnet implementation (Torch Hann window, centered
+`torch.stft`, unnormalized, one-sided). Only the mel matrix implementation
+differs: librosa reference versus TorchAudio Slaney/HTK candidate.
+
+| Configuration | Max log-mel feature difference | Absolute loss difference | Max waveform-gradient difference |
+|---|---:|---:|---:|
+| 22.05 kHz, FFT 1024, hop 256, 80 mel, Slaney / VITS defaults | 2.65e-6 | 0 | 5.46e-11 |
+| 16 kHz, FFT 512, hop 160, 80 mel, Slaney | 7.51e-6 | 0 | 1.63e-9 |
+| 16 kHz, FFT 1024, hop 256, 80 mel, 80–7600 Hz, Slaney | 1.84e-6 | 3.73e-9 | 4.66e-10 |
+| 22.05 kHz, FFT 1024, hop 256, 80 mel, HTK | 2.44e-6 | 7.45e-9 | 6.00e-10 |
+| 24 kHz, FFT 1024, hop 256, 100 mel, 20–12000 Hz, Slaney | 6.20e-6 | 0 | 4.87e-10 |
+
+Environment: existing Python 3.13.5, PyTorch/TorchAudio 2.10.0 CPU, librosa
+0.11.0. No package installation. All tests used random waveform tensors and
+differentiable loss; the mel filterbank replacement produced extremely small
+loss/gradient differences in these configurations.
+
+This closes the earlier gap between matrix-only and full-waveform feature
+testing for the local 2.10 environment. It still does not prove the exact
+supported PyTorch/TorchAudio 2.11.0 combination, variable-length batch padding
+parity, mixed precision training, or end-to-end VITS GAN loss behavior.
