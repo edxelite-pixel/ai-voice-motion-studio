@@ -41,13 +41,13 @@ def prepare(root: Path) -> tuple[Path, str, str]:
     if not path.is_file():
         raise RuntimeError(f"Missing expected file: {ATEN_CMAKE}")
     original = path.read_text(encoding="utf-8")
+    if "_PROJECT_SKIP_SLEEF_SCALAR_X86" in original:
+        raise RuntimeError("Patch marker already exists; refusing ambiguous re-application")
     if original.count(OLD) != 1:
         raise RuntimeError(
             "Refusing patch: expected exactly one upstream SLEEF block opener; "
             f"found {original.count(OLD)}"
         )
-    if "_PROJECT_SKIP_SLEEF_SCALAR_X86" in original:
-        raise RuntimeError("Patch marker already exists; refusing ambiguous re-application")
     return path, original, original.replace(OLD, NEW, 1)
 
 def main() -> None:
