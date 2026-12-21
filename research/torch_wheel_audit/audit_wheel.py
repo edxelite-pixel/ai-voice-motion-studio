@@ -92,7 +92,8 @@ def inspect_elf_dependencies(archive: zipfile.ZipFile, members: list[str]) -> di
         for member in members:
             if not member.endswith(".so") and ".so." not in member:
                 continue
-            destination = root / Path(member).name
+            destination = root / member
+            destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(archive.read(member))
             proc = subprocess.run(
                 [readelf, "-d", str(destination)],
