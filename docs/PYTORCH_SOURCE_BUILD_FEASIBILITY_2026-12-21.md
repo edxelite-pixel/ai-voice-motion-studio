@@ -53,3 +53,26 @@ A custom desktop build with `USE_OPENMP=OFF` removes the OpenMP runtime concern,
 - PyTorch v2.11.0 fmt submodule pin: https://github.com/fmtlib/fmt/tree/407c905e45ad75fc29bf0f9bb7c5c2fd3475976f
 - Exact pinned fmt licence: https://github.com/fmtlib/fmt/blob/407c905e45ad75fc29bf0f9bb7c5c2fd3475976f/LICENSE
 - PyTorch v2.11.0 CPU dispatch implementation: https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/native/DispatchStub.cpp
+
+
+## Additional x86 CPU-capability build path found
+
+PyTorch v2.11.0's `cmake/Modules/FindAVX.cmake` uses cached CMake results `CXX_AVX2_FOUND` and `CXX_AVX512_FOUND`. Its `CHECK_SSE` macro does not rerun a compiler probe when the corresponding `*_FOUND` variable is already defined. `cmake/Codegen.cmake` always emits the `DEFAULT` CPU capability, and only adds `AVX2` / `AVX512` variants when those variables are true.
+
+This gives a **testable but unsupported experimental route** on x86_64:
+- configure with `-DCXX_AVX2_FOUND=FALSE -DCXX_AVX512_FOUND=FALSE` to request only the generic DEFAULT ATen capability;
+- patch the desktop ATen CMake SLEEF block so it does not create/link SLEEF when neither AVX2 nor AVX512 capability is compiled;
+- audit all remaining SLEEF header and symbol references in the exact source closure, including JIT/Inductor/header-only code, before claiming the dependency is removed;
+- build a CPU-only PyTorch package with `USE_OPENMP=OFF`, then inspect the resulting binaries for both `libgomp` and SLEEF symbols/DT_NEEDED entries and run import + autograd + VITS forward/backward tests.
+
+Important limitations:
+- This is not an upstream-supported PyTorch configuration; it requires a small maintained CMake patch.
+- It intentionally removes AVX2/AVX512 ATen kernels, so CPU performance may be materially lower. VITS training throughput must be measured before relying on it.
+- Runtime `ATEN_CPU_CAPABILITY=default` is not enough; the build-time capability variables and CMake SLEEF dependency must both be addressed.
+- Other architecture-specific SLEEF paths (SVE/VSX/NEON) must remain excluded by the x86_64 build target, and optional LLVM/JIT/Inductor paths still need exact-source review.
+- No configuration or build has yet been executed. This is a hypothesis to test, not a cleared dependency chain.
+
+Relevant source:
+- AVX feature probe/cache logic: https://github.com/pytorch/pytorch/blob/v2.11.0/cmake/Modules/FindAVX.cmake
+- CPU capability generation: https://github.com/pytorch/pytorch/blob/v2.11.0/cmake/Codegen.cmake
+- AVX2/AVX512 SLEEF includes: https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/cpu/vec/vec256/vec256_float.h and https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/cpu/vec/vec512/vec512_float.h
