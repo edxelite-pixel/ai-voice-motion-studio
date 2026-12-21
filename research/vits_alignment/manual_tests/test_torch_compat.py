@@ -65,6 +65,30 @@ class TorchCompatTest(unittest.TestCase):
         self.assertTrue(torch.equal(make_pad_mask(lengths), expected))
         self.assertTrue(torch.equal(make_non_pad_mask(lengths), ~expected))
 
+    def test_list_lengths_and_explicit_maxlen(self):
+        expected = torch.tensor([
+            [False, False, False, False, False, False],
+            [False, False, True, True, True, True],
+            [False, True, True, True, True, True],
+        ])
+        self.assertTrue(torch.equal(make_pad_mask([6, 2, 1], maxlen=6), expected))
+
+    def test_invalid_length_dimension_and_maxlen_combinations(self):
+        lengths = torch.tensor([2, 1])
+        xs = torch.zeros((2, 3, 4))
+        with self.assertRaises(ValueError):
+            make_pad_mask(lengths, xs, length_dim=0)
+        with self.assertRaises(AssertionError):
+            make_pad_mask(lengths, xs, maxlen=4)
+        with self.assertRaises(AssertionError):
+            make_pad_mask(lengths, maxlen=0)
+
+    def test_reference_tensor_batch_mismatch(self):
+        lengths = torch.tensor([2, 1])
+        xs = torch.zeros((3, 4))
+        with self.assertRaises(ValueError):
+            make_pad_mask(lengths, xs)
+
     def test_activation_matches_swish_formula(self):
         x = torch.randn(4, 12, requires_grad=True)
         actual = get_activation("swish")(x)
