@@ -202,3 +202,14 @@ A configure-only route was found in the pinned v2.16.0 source: `tools/build_libt
 No CMake configure/compile has been run yet. No PyTorch package was installed, no model training was run, and no Android source or APK was changed.
 
 No PyTorch package was installed, no model training was run, and no Android source or APK was changed.
+
+
+## Real configure and C10 compile milestone (2026-12-21)
+
+GitHub Actions run #7 (`50721884321`) completed successfully on Ubuntu 24.04 for the exact PyTorch v2.16.0 commit `27e20e8715c941909a0fabc8d9efb408936a04b1`, including recursive submodules. The narrowly guarded Linux x86_64 scalar-only patch applied, CMake reported the SLEEF skip marker, and configuration/generation completed.
+
+GitHub Actions run #8 (`50725662647`) then repeated that configuration and **compiled the native C10 target**. The build linked `libc10.so`; `readelf -d` inspection found no direct SLEEF or `libgomp` dynamic dependency. CI uploaded the CMake cache, Ninja graph and C10 dynamic-section report as artifact `pytorch-scalar-c10-audit` (artifact ID `17405789133`).
+
+This is the first successful native C++ compile in the experiment. It is still only C10, not ATen or the full PyTorch runtime. It does not prove the complete PyTorch binary closure, absence of SLEEF references in ATen objects, model execution, VITS training or practical performance. The vendored SLEEF source remains checked out as a submodule; the patch skips its CMake integration for this narrow configuration, it does not remove the source from the repository.
+
+**Next gate:** build the ATen CPU libraries with the same scalar-only configuration, inspect the generated Ninja graph and resulting ATen archives/shared libraries for SLEEF references, and then run a small Torch tensor/autograd smoke test if the relevant runtime target can be built.
