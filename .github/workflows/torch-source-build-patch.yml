@@ -1,0 +1,41 @@
+name: PyTorch Scalar x86 SLEEF Patch Check
+
+on:
+  push:
+    paths:
+      - "research/torch_source_build/**"
+      - ".github/workflows/torch-source-build-patch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Unit-test guarded patch preparation
+        run: python -m unittest discover -s research/torch_source_build/tests -v
+      - name: Syntax-check research scripts
+        run: python -m py_compile research/torch_source_build/patch_scalar_x86_sleef.py research/torch_source_build/tests/test_patch_scalar_x86_sleef.py
+      - name: Check out exact PyTorch v2.16.0 source file
+        uses: actions/checkout@v4
+        with:
+          repository: pytorch/pytorch
+          ref: 27e20e8715c941909a0fabc8d9efb408936a04b1
+          path: pytorch-source
+          fetch-depth: 1
+          submodules: false
+          sparse-checkout: aten/src/ATen/CMakeLists.txt
+          sparse-checkout-cone-mode: false
+      - name: Validate exact upstream source and apply guarded patch
+        run: |
+          python research/torch_source_build/patch_scalar_x86_sleef.py pytorch-source
+          python research/torch_source_build/patch_scalar_x86_sleef.py pytorch-source --apply
+          python -c "from pathlib import Path; p=Path('pytorch-source/aten/src/ATen/CMakeLists.txt'); s=p.read_text(); assert 'AND NOT _PROJECT_SKIP_SLEEF_SCALAR_X86' in s; assert 'USE_CPU_VECTORIZATION' in s; assert 'AND NOT USE_LLVM' in s; print('Pinned PyTorch SLEEF guard verified')"
