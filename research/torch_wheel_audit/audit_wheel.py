@@ -131,6 +131,8 @@ def inspect_elf_dependencies(archive: zipfile.ZipFile, members: list[str]) -> di
 
 def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dict:
     """Read PE import tables using only the Python standard library."""
+    import posixpath
+    import stat
     import struct
 
     binaries = [
@@ -147,12 +149,27 @@ def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dic
             end = len(data)
         return data[offset:end].decode("ascii", "replace")
 
+    def read_member(member: str, seen: tuple[str, ...] = ()) -> tuple[bytes, str | None]:
+        if member in seen:
+            raise ValueError("wheel symlink cycle")
+        info = archive.getinfo(member)
+        mode = info.external_attr >> 16
+        if stat.S_ISLNK(mode):
+            target = archive.read(member).decode("utf-8", "replace").strip()
+            resolved = posixpath.normpath(
+                posixpath.join(posixpath.dirname(member), target.replace("\\\\", "/"))
+            )
+            data, _ = read_member(resolved, seen + (member,))
+            return data, resolved
+        return archive.read(member), None
+
     for member in binaries:
-        data = archive.read(member)
         imports = []
+        symlink_target = None
         try:
+            data, symlink_target = read_member(member)
             if data[:2] != b"MZ":
-                raise ValueError("missing MZ signature")
+                raise ValueError(f"missing MZ signature; first bytes={data[:8].hex()}")
             pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
             if data[pe_offset:pe_offset + 4] != b"PE\\0\\0":
                 raise ValueError("missing PE signature")
@@ -201,11 +218,18 @@ def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dic
         except (ValueError, IndexError, struct.error) as exc:
             results.append({
                 "member": member,
+                "size_bytes": len(data) if "data" in locals() else None,
+                "symlink_target": symlink_target,
                 "imports": imports,
                 "parse_error": str(exc),
             })
         else:
-            results.append({"member": member, "imports": imports})
+            results.append({
+                "member": member,
+                "size_bytes": len(data),
+                "symlink_target": symlink_target,
+                "imports": imports,
+            })
 
     return {
         "available": True,
