@@ -551,3 +551,10 @@ The official PyTorch wheel index lists Python 3.13 CPU artifacts for both Window
 The exact PyTorch `v2.11.0` `setup.py` defines a wheel-build step that concatenates the main `LICENSE` with `third_party/LICENSES_BUNDLED.txt`, generating a combined wheel `LICENSE.txt` from the populated third-party source tree. The checked-in release-tagged `third_party/LICENSES_BUNDLED.txt` currently lists only miniz-3.0.2 (MIT), which is not sufficient evidence for the final wheel because the wheel build regenerates the bundle. Therefore the next artifact gate must inspect the actual CPU wheel's generated licence bundle, `RECORD`, binary libraries and transitive Python requirements, then calculate and pin the exact SHA256 locally. A source-tree licence file or PyTorch's BSD-3-Clause package metadata cannot substitute for that artifact inspection.
 
 Official wheel index: https://download.pytorch.org/whl/torch/
+
+
+### Research CI checkpoint
+
+- Research workflow run #12 (`50710209784`) passed on Ubuntu and Windows after adding the Torch-only log-mel frontend.
+- Research workflow run #13 (`50710309337`) passed on Ubuntu and Windows after adding syntax checks for both optional parity test files.
+- These CI runs compile the Cython extension, run the alignment-kernel unit tests and syntax-check the Torch modules/manual tests. They do not import PyTorch/librosa or execute the optional numerical parity tests.
