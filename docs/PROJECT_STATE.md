@@ -356,3 +356,14 @@ The installed Android TTS provider and its voices are third-party components gov
 - Experiment environment: existing PyTorch/TorchAudio 2.10.0+cpu, not target 2.11.0. Treat as encouraging parity evidence only, not final validation.
 - Corrected text encoder finding: VITS uses legacy Conformer Encoder; VGG2L is eagerly imported but not instantiated with VITS input_layer=None. The high-value narrow replacement is local Torch-only get_activation/make_non_pad_mask/make_pad_mask helpers to avoid broad nets_utils/NumPy import, preserving legacy Conformer math.
 - No packages installed, no environment created, no training, no Android code changes, no APK build.
+
+
+### VITS pinned core import audit and Torch mask parity — 2026-12-21
+
+- Extended exact ESPnet pin inspection through VITS generator, flow, duration predictor, posterior encoder, residual coupling, HiFi-GAN, WaveNet, alignment, device helpers and random-segment utilities at commit `15aec4e0a7f64609f16198e93c31345346e4c06c`.
+- Positive: most VITS/HiFi-GAN/WaveNet model modules and random segment helpers are Torch-only at direct import level. The NumPy uses in HiFi-GAN and VITS generator are each a single `np.prod` and candidates for `math.prod`; device helper NumPy use is confined to ndarray conversion branches.
+- Remaining active core blockers: NumPy/Numba monotonic alignment, broad legacy `nets_utils` import for selected mask/activation helpers, and librosa in the active HiFi-GAN mel loss path. Candidate replacements remain unintegrated.
+- Candidate Torch-only padding/non-padding helper matched the exact pinned traceable helper across 720 generated shape/length combinations on existing PyTorch 2.10 CPU. No packages installed.
+- This is static source inspection plus helper-level parity, not an executable full VITS import trace or training test. Exact PyTorch/TorchAudio binary licence and runtime compatibility gates remain open.
+- Detailed evidence: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- No Android code changed; no APK build triggered.
