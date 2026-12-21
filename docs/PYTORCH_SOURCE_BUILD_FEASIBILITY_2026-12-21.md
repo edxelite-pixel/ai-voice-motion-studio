@@ -213,3 +213,19 @@ GitHub Actions run #8 (`50725662647`) then repeated that configuration and **com
 This is the first successful native C++ compile in the experiment. It is still only C10, not ATen or the full PyTorch runtime. It does not prove the complete PyTorch binary closure, absence of SLEEF references in ATen objects, model execution, VITS training or practical performance. The vendored SLEEF source remains checked out as a submodule; the patch skips its CMake integration for this narrow configuration, it does not remove the source from the repository.
 
 **Next gate:** build the ATen CPU libraries with the same scalar-only configuration, inspect the generated Ninja graph and resulting ATen archives/shared libraries for SLEEF references, and then run a small Torch tensor/autograd smoke test if the relevant runtime target can be built.
+
+
+## Full scalar CPU runtime compile milestone (2026-12-21)
+
+GitHub Actions run #12 (`50732977840`) completed successfully on Ubuntu 24.04 for the exact pinned PyTorch v2.16.0 source and the guarded Linux x86_64 scalar-only configuration. The generated Ninja graph contained no SLEEF reference. C10 compiled and linked, then the complete `torch_cpu` target compiled and linked `libtorch_cpu.so` (the build reached 1,259 Ninja actions).
+
+Post-build checks passed:
+- `nm -D -u libtorch_cpu.so` found no unresolved `Sleef_*` / SLEEF symbols.
+- `readelf -d libtorch_cpu.so` found no direct SLEEF or `libgomp` dependency.
+- The observed direct runtime dependencies include `libopenblas.so.0`, `libc10.so`, and standard system C/C++ libraries. These still need to be included in the final native dependency/licence audit.
+
+Artifact `pytorch-scalar-cpu-runtime-audit` (ID `17412207957`) preserves the CMake cache, generated Ninja graph, target list and ELF dynamic-section reports. This is a meaningful build milestone: the complete CPU runtime target compiles under the experimental scalar-only SLEEF-free configuration.
+
+**Not yet proven:** Python `import torch`, full Python binding build, patched ESPnet VITS forward/backward, training throughput/memory, and complete dependency/licence closure. A successful native compile is not licence approval. The vendored SLEEF source remains in the checkout, though the compiled build graph and resulting `torch_cpu` binary show no SLEEF integration in this configuration.
+
+**Next bounded gate:** compile and run a small C++ ATen tensor/autograd test against the built `libtorch_cpu.so`. If that passes, investigate the smallest reproducible Python binding/runtime route needed to execute the patched ESPnet VITS model.
