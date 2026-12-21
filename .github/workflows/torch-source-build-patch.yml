@@ -122,7 +122,7 @@ jobs:
         working-directory: pytorch-source
         run: |
           cmake --build build --target help | tee ../available-build-targets.txt
-          grep -Eq '(^|[[:space:]])torch_cpu([[:space:]]|$)' ../available-build-targets.txt
+          grep -Eq '(^|[[:space:]])torch_cpu(:[[:space:]]|[[:space:]]|$)' ../available-build-targets.txt
           cmake --build build --target torch_cpu --parallel 2
           cpu_lib="$(find build -type f -name 'libtorch_cpu.so' -print -quit)"
           test -n "$cpu_lib"
