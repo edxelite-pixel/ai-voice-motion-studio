@@ -440,3 +440,10 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Research CI verification: run #12 (`50710209784`) passed on Ubuntu + Windows for the VITS frontend syntax and Cython kernel tests; run #13 (`50710309337`) also passed on both platforms and additionally syntax-checked the optional PyTorch parity test files. These runs do **not** execute the optional Torch/librosa parity tests or build the Android APK.
+
+
+### Reproducible VITS patch preparation (2026-12-21)
+
+- Added `research/vits_alignment/apply_espnet_narrow_patches.py`. It refuses any ESPnet source revision other than the release-attested commit `15aec4e0a7f64609f16198e93c31345346e4c06c`, checks all expected source snippets before writing any files, and defaults to dry-run. It prepares eight focused import/math changes to connect the Torch-only mel frontend, Torch helpers and Cython monotonic alignment kernel to the VITS source.
+- Added synthetic tests proving the patch preparation detects duplicate/missing source snippets and does not write partial changes. Research CI run #15 (`50710510652`) passed on Ubuntu and Windows, including the new patch-script tests and syntax checks.
+- The script has not been run against a real ESPnet checkout. No ESPnet source was modified, no PyTorch package installed, no VITS training executed, and no Android code/APK changed.
