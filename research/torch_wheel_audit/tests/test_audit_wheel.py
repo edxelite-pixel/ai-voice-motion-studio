@@ -33,10 +33,10 @@ Files: third_party/beta
 
     def test_parses_windows_crlf_license_inventory_and_exception_labels(self):
         text = (
-            "Name: runtime\\r\\n"
-            "License: Apache-2.0 with exception\\r\\n"
-            "Files: third_party/runtime\\r\\n"
-            "  For details, see: third_party/runtime/LICENSE\\r\\n"
+            "Name: runtime\r\n"
+            "License: Apache-2.0 with exception\r\n"
+            "Files: third_party/runtime\r\n"
+            "  For details, see: third_party/runtime/LICENSE\r\n"
         )
         parsed = parse_bundled_licenses(text)
         self.assertEqual(len(parsed), 1)
