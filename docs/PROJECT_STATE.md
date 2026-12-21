@@ -456,3 +456,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - PyTorch 2.11.0 official CPU wheels were downloaded only inside CI and inspected, not installed. Linux wheel SHA256 `45025d7752dbc6b4c784c03afaee9c5f19730ce084b2e43fc9a2fe1677d9ff86`; Windows wheel SHA256 `ed70d4a4fc9f8b826c02fa1a9800a83820fb2fa6ae607680b53390f9ef394d85`. Both RECORD inventories verify, but neither wheel passes the exact MIT/Apache-2.0/BSD policy: Linux bundles required `libgomp.so.1` (GPLv3 with GCC Runtime Library Exception) and both include SLEEF BSL-1.0 plus exception-labelled third-party components. Windows `torch_cpu.dll` requires `libiomp5md.dll`, whose exact binary licence provenance is still unmapped. See `docs/PYTORCH_CPU_WHEEL_AUDIT_2026-12-21.md`.
 - PyTorch metadata also requires `typing-extensions>=4.10.0` (PSF-2.0); no dependency was installed. A source build with `USE_OPENMP=OFF` is a candidate to avoid libgomp, but SLEEF remains required by pinned ATen CMake and needs a policy-approved replacement or explicit allowlist decision.
 - No PyTorch package installed, no VITS model runtime/training test, no Android code change and no APK build. Android app remains untouched while the training framework licence gate is unresolved.
+
+
+### PyTorch CPU training stack follow-up (2026-12-21)
+
+- Official PyTorch 2.11 CPU wheels remain unapproved: Linux bundles GPLv3+GCC-exception `libgomp`; Windows OpenMP DLL provenance is unresolved and the wheel contains BSL/exception-labelled dependencies.
+- Exact v2.11.0 source pins SLEEF to BSL-1.0. Desktop ATen CMake links SLEEF by default; `USE_SYSTEM_SLEEF` only switches to a system copy. `USE_OPENMP=OFF` is supported, but does not remove SLEEF.
+- A narrow x86_64 experiment may be possible by disabling AVX2/AVX512 compiler capability checks, patching the ATen SLEEF dependency guard, and testing a DEFAULT-only CPU build. This is not yet built or approved; VITS training speed and all remaining JIT/Inductor paths must be tested.
+- fmt is pinned to an MIT licence with an optional additional exception; retain the MIT notice and keep the exception flagged for explicit policy review.
+- Detailed source-build feasibility and exact pins: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`. The wheel artifact audit remains in `docs/PYTORCH_CPU_WHEEL_AUDIT_2026-12-21.md`.
+- No PyTorch package was installed, no training was run, and Android app code was not changed. Latest verified Android build remains #100.
