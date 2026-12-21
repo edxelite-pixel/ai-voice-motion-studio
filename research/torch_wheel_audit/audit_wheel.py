@@ -65,7 +65,7 @@ def verify_record(archive: zipfile.ZipFile, record_name: str) -> dict:
 
 def parse_bundled_licenses(text: str) -> list[dict]:
     matches = list(re.finditer(
-        r"(?m)^Name: (.+)\nLicense: (.+)\nFiles: (.*?)(?=\n\nName: |\Z)",
+        r"(?m)^Name: ([^\n]+)\nLicense: ([^\n]+)\nFiles: (.*?)(?=\n\nName: |\Z)",
         text,
         re.S,
     ))
