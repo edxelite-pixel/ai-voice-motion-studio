@@ -309,7 +309,7 @@ def main() -> None:
                 license_text.encode("utf-8")
             ).hexdigest() if license_text else None,
             "license_notice_markers": {
-                "gpl": bool(re.search(r"\\bGPL\\b|GNU General Public License", license_text, re.I)),
+                "gpl": bool(re.search(r"\bGPL\b|GNU General Public License", license_text, re.I)),
                 "gcc_runtime_exception": "GCC Runtime Library Exception" in license_text,
                 "openmp": "OpenMP" in license_text,
                 "intel": "Intel" in license_text,
