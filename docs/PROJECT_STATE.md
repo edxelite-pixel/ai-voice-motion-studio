@@ -367,3 +367,5 @@ The installed Android TTS provider and its voices are third-party components gov
 - This is static source inspection plus helper-level parity, not an executable full VITS import trace or training test. Exact PyTorch/TorchAudio binary licence and runtime compatibility gates remain open.
 - Detailed evidence: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
 - No Android code changed; no APK build triggered.
+
+- Follow-up math parity: pinned VITS transform's scalar `np.log(np.exp(x)-1)` constant matched `math.log(math.expm1(x))` within 2.22e-16 across seven tested values (existing local Python, no install). Still requires integration and flow tests.
