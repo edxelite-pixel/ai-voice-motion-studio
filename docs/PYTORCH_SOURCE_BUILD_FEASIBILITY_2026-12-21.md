@@ -86,9 +86,9 @@ Relevant source:
 - This review does not yet prove the entire Python/JIT/Inductor import and runtime closure is SLEEF-free. A source build plus binary and functional tests is still required.
 
 
-## New upstream positive finding — current PyTorch development branch
+## New upstream positive finding — current PyTorch development branch (pinned snapshot)
 
-A follow-up check of the current upstream PyTorch development branch found a documented build environment variable:
+A follow-up check pinned the current upstream PyTorch main branch to commit `3c4f896e98b3c297f15b6ec1eefeaac05044b8fe` (committed 2026-12-21 UTC). This exact snapshot contains a documented build environment variable:
 
 - `USE_CPU_VECTORIZATION=0` disables vectorized CPU kernel variants (AVX2, AVX512, VSX, ZVECTOR, SVE) and builds only scalar DEFAULT kernels.
 - PyTorch's current `CONTRIBUTING.md` includes this setting in its recommended minimal CPU build configuration.
@@ -111,3 +111,9 @@ Current upstream source snapshots inspected:
 - `CONTRIBUTING.md`: blob `204098296ad284dd2cc51e5b04f9f8a304ccae3b`, lines 974 and 1097–1099.
 - `cmake/Codegen.cmake`: blob `7fedc5346b175e5de728e64d65bc325fac352b8d`, lines 378, 392, 428, 434 and 440.
 - `aten/src/ATen/CMakeLists.txt`: blob `f145143690dfb1a8780216cf1eed15e1532d915c`, SLEEF dependency remains in the desktop CPU build.
+
+
+Exact upstream snapshot:
+- Main HEAD commit: https://github.com/pytorch/pytorch/commit/3c4f896e98b3c297f15b6ec1eefeaac05044b8fe
+- Its `CONTRIBUTING.md` recommends `USE_CPU_VECTORIZATION=0` in a minimal CPU build and explicitly warns that scalar-only kernels are not for CPU benchmarking.
+- This makes the finding reproducible against a pinned source commit rather than an unpinned moving branch.
