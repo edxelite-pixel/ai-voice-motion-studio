@@ -141,15 +141,27 @@ jobs:
       - name: Compile and run scalar tensor/autograd smoke test
         working-directory: pytorch-source
         run: |
-          set -o pipefail
-          test -f build/aten/src/ATen/Config.h
+          set +e
+          test -f aten/src/ATen/Config.h
+          config_status=$?
+          echo "Generated ATen Config.h check exit status: $config_status"
+          if [ "$config_status" -ne 0 ]; then
+            echo "Expected generated header at aten/src/ATen/Config.h"
+            find aten build -path '*/ATen/Config.h' -print | tee ../aten-config-header-locations.txt
+            exit "$config_status"
+          fi
           g++ -std=c++17 -O2 -D_GLIBCXX_USE_CXX11_ABI=1 \
             -I torch/include -I build/aten/src -I aten/src \
             ../research/torch_source_build/tests/tensor_autograd_smoke.cpp \
             -L build/lib -Wl,-rpath,"$PWD/build/lib" \
             -ltorch_cpu -lc10 -lopenblas -pthread -ldl \
-            -o ../tensor-autograd-smoke
-          set +e
+            -o ../tensor-autograd-smoke > ../tensor-autograd-build.log 2>&1
+          compile_status=$?
+          echo "Smoke compile exit status: $compile_status"
+          cat ../tensor-autograd-build.log
+          if [ "$compile_status" -ne 0 ]; then
+            exit "$compile_status"
+          fi
           ldd ../tensor-autograd-smoke > ../tensor-autograd-dependencies.txt 2>&1
           ldd_status=$?
           echo "ldd exit status: $ldd_status" | tee ../tensor-autograd-smoke.log
@@ -174,6 +186,8 @@ jobs:
             c10-dynamic-section.txt
             torch-cpu-dynamic-section.txt
             tensor-autograd-smoke.log
+            tensor-autograd-build.log
             tensor-autograd-dependencies.txt
+            aten-config-header-locations.txt
             available-build-targets.txt
           if-no-files-found: warn
