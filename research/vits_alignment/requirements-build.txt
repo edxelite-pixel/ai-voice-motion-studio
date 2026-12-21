@@ -1,0 +1,3 @@
+# Build-only; not shipped with the Android application.
+Cython==3.2.4
+setuptools==82.0.1
