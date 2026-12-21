@@ -418,3 +418,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Source exposes reduced-build switches including USE_NUMPY=0, USE_CUDA=0 and USE_MKLDNN=0. A minimal CPU build is a possible fallback if the wheel/native SBOM cannot meet policy.
 - Do not confuse current PyTorch main-branch composite SPDX metadata with the release-tagged v2.11.0 metadata. Exact binary wheel SBOM remains open; no install/build attempted.
 - Latest cross-platform research CI run `50709199761` passed on Windows and Ubuntu, including Cython compile, Torch helper Python syntax checks and alignment tests.
+
+
+### VITS import-closure follow-up (2026-12-21)
+
+- Exact ESPnet VITS call sites at pinned commit `15aec4e0a7f64609f16198e93c31345346e4c06c` confirm the narrow helper requirements: `make_non_pad_mask` in TextEncoder and PosteriorEncoder, `make_pad_mask(olens, output, 1)` in STFT, and `force_gatherable((loss, stats, batch_size), loss.device)` in both generator/discriminator loss returns. The minimal loop must pass only Torch tensors and Python scalars to the replacement gather helper.
+- Updated `research/vits_alignment/vits_alignment/torch_compat.py` for `make_pad_mask` edge semantics (explicit maxlen, dimension-zero rejection and reference-batch validation) and added local Torch regression cases. These optional Torch tests have not yet been run; the existing cross-platform CI only syntax-checks this module.
+- PyTorch 2.11 default Linux PyPI wheels use CUDA 13.0; official CPU-only wheels are available. CUDA/cuDNN are under NVIDIA SDK agreements and are outside the project's MIT/Apache/BSD-only policy. Do not use CUDA wheels. The CPU wheel remains unapproved until its exact artifact and bundled native-library SBOM are audited. See `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- No dependencies installed, no training environment created, no model training, no Android code change and no APK build.
