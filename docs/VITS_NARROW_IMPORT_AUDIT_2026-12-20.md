@@ -482,3 +482,32 @@ apply that newer metadata to 2.11.0. Conversely, the BSD-3-Clause package
 metadata alone is not a complete binary SBOM: bundled native libraries,
 compiler runtimes and the exact CPU/CUDA wheel contents still need inspection.
 No PyTorch 2.11 package was installed and no build was started.
+
+
+## Follow-up: selected VITS helper call sites and PyTorch 2.11 wheel gate — 2026-12-21
+
+### Exact helper call sites checked at the ESPnet release pin
+
+The following call sites were fetched from ESPnet commit `15aec4e0a7f64609f16198e93c31345346e4c06c`:
+
+- `VITS TextEncoder` calls `make_non_pad_mask(x_lengths)`, then moves the result to the text tensor's device and dtype.
+- `VITS PosteriorEncoder` calls `make_non_pad_mask(x_lengths)`, unsqueezes it, and moves it to the feature tensor's device/dtype.
+- `Stft.forward` calls `make_pad_mask(olens, output, 1)` to zero padded STFT frames.
+- `VITS.forward_generator` and `VITS.forward_discriminator` call `force_gatherable((loss, stats, batch_size), loss.device)`. The narrow custom training loop must keep these structures to Torch tensors and Python scalar values; it must not pass NumPy arrays.
+- The pinned legacy Conformer `get_activation` maps `hardtanh`, `tanh`, `relu`, `selu` and `swish`. The custom helper's Swish formula is `x * sigmoid(x)`, matching the expected activation formula.
+
+The research helper `torch_compat.py` was updated to add the pinned `make_pad_mask` edge behavior needed by this import subset: reject `length_dim=0`, support explicit `maxlen`, reject simultaneous `xs` and `maxlen`, and validate the reference batch dimension. Additional local Torch tests were added for those cases. These tests have **not yet been executed** in the current checkpoint; the normal research CI only compiles this module and runs the Cython kernel suite, not the optional PyTorch test file.
+
+### PyTorch 2.11 binary-selection gate
+
+Official PyTorch release notes state that starting with 2.11, the default PyPI Linux `pip install torch` wheel uses CUDA 13.0. Official installation instructions separately list a CPU-only wheel index. CUDA 13.0 and cuDNN are distributed under NVIDIA SDK/software licence agreements, not the project's MIT/Apache/BSD allowlist.
+
+**Decision:** do not use the default Linux PyPI wheel or any CUDA/cuDNN wheel in the strict-policy training environment. The CPU-only wheel is the only current binary candidate worth examining next, but it is **not approved** until its exact artifact contents, bundled native libraries, notices and runtime dependency closure are inventoried. The PyTorch source/package BSD-3-Clause metadata alone is not a wheel-level SBOM.
+
+Sources:
+- PyTorch 2.11 release notes: https://github.com/pytorch/pytorch/releases
+- Official previous-version installation matrix (includes CPU-only 2.11 wheels): https://pytorch.org/get-started/previous-versions/
+- NVIDIA CUDA 13.1 SDK EULA: https://docs.nvidia.com/cuda/archive/13.1.1/eula/index.html
+- NVIDIA cuDNN EULA: https://docs.nvidia.com/cudnn/latest/reference/eula/
+
+No package was installed, no environment was created, no training was run, and no Android code or APK was changed in this follow-up.
