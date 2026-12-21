@@ -46,7 +46,7 @@ jobs:
 
   configure-only:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 180
     env:
       USE_CPU_VECTORIZATION: "0"
       USE_OPENMP: "0"
@@ -109,12 +109,36 @@ jobs:
           fi
           echo "C10 compiled; libc10.so has no direct SLEEF/libgomp dependency."
 
-      - name: Upload configure and C10 audit evidence
+      - name: Audit generated build graph for SLEEF
+        working-directory: pytorch-source
+        run: |
+          if grep -Eiq '(^|[/[:space:]])sleef([/:[:space:]]|$)' build/build.ninja; then
+            echo "Unexpected SLEEF reference in generated Ninja build graph."
+            grep -Ein 'sleef' build/build.ninja | head -80
+            exit 1
+          fi
+          echo "PASS: generated Ninja graph has no SLEEF reference."
+      - name: Compile ATen CPU libraries
+        working-directory: pytorch-source
+        run: |
+          cmake --build build --target ATen --parallel 2
+          find build -type f \( -name 'libATen*.a' -o -name 'libATen*.so' \) -print | tee ../aten-libraries.txt
+          test -s ../aten-libraries.txt
+          while IFS= read -r lib; do
+            if nm -u "$lib" 2>/dev/null | grep -Eiq 'Sleef_|sleef'; then
+              echo "Unexpected unresolved SLEEF symbol in $lib"
+              nm -u "$lib" | grep -Ei 'Sleef_|sleef'
+              exit 1
+            fi
+          done < ../aten-libraries.txt
+          echo "ATen libraries compiled; no unresolved SLEEF symbols found."
+      - name: Upload configure, C10 and ATen audit evidence
         uses: actions/upload-artifact@v4
         with:
-          name: pytorch-scalar-c10-audit
+          name: pytorch-scalar-aten-audit
           path: |
             pytorch-source/build/CMakeCache.txt
             pytorch-source/build/build.ninja
             c10-dynamic-section.txt
+            aten-libraries.txt
           if-no-files-found: error
