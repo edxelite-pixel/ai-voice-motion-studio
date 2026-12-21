@@ -434,3 +434,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - Local Python 3.13.5 / Torch 2.10 CPU parity prototype across four Slaney/HTK audio configurations: feature lengths exact; max log-mel feature difference 1.76e-6 to 5.30e-6; max input-gradient difference 7.23e-11 to 1.13e-10. Manual regression test added but not yet run from the committed repository checkout. This is frontend parity only, not a VITS model/training result.
 - CPU-only PyTorch 2.11 wheels are published for Python 3.13 on Windows x64 and Linux x86_64; the exact wheel contents and native SBOM are still unaudited. CUDA 13/cuDNN wheels remain outside the strict MIT/Apache/BSD policy. No package install or environment creation.
 - Research CI now syntax-checks the new frontend; run #12 is pending at this checkpoint. No Android code or APK changes.
+
+
+- Exact PyTorch 2.11 CPU wheel index includes Python 3.13 Windows x64 and Linux x86_64 artifacts. PyTorch's v2.11 wheel build regenerates a combined licence notice from the populated third-party source tree; the checked-in source `LICENSES_BUNDLED.txt` alone is not a wheel SBOM. The actual CPU wheel has not been downloaded or approved. Next artifact audit requires generated licence bundle, RECORD, native binaries, transitive runtime requirements and locally computed SHA256.
