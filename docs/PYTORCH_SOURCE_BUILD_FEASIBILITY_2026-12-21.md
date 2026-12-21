@@ -182,3 +182,19 @@ The exact v2.16.0 source was checked in the four x86 vector headers:
 The exact v2.16.0 `cmake/Codegen.cmake` adds only DEFAULT when `USE_CPU_VECTORIZATION=0`; the AVX2, AVX512, VSX, ZVECTOR and SVE capability additions are all gated by that environment variable. This gives a concrete source-level reason to expect those vector-header SLEEF calls not to compile in the proposed x86 scalar-only build.
 
 Still, this is not a complete binary proof. The TensorExpr LLVM SLEEF declarations remain a separate consumer, hence the non-LLVM requirement. The final compiled objects and link dependencies must be inspected after a real build.
+
+
+## Pinned scalar-build contract audit (2026-12-21)
+
+The patch workflow now checks more than the ATen edit itself. It checks the exact v2.16.0 source commit and verifies:
+
+- The top-level CMake includes `cmake/EnvVarForwarding.cmake` before configuring the native build.
+- That forwarding module generically passes `USE_*` environment variables into CMake cache variables. Therefore `USE_LLVM=0` reaches the CMake variable used by the guarded ATen condition.
+- `cmake/Codegen.cmake` gates AVX512, AVX2, VSX, ZVECTOR and SVE256 capability generation on `USE_CPU_VECTORIZATION` not being zero. The setting is read directly from the environment by codegen.
+- The narrow SLEEF patch is present and still contains the non-LLVM guard.
+
+**CI result:** workflow run #5 (`50721711586`) completed successfully. Unit tests, Python syntax checks, exact source checkout, patch application and all static source-contract checks passed.
+
+**Important boundary:** this is still a static contract check. It does not run CMake configure, generate ATen build files, compile PyTorch, or prove the final ELF is free of SLEEF. The v2.16.0 environment-forwarding documentation also confirms that the old `CMAKE_ONLY` setup.py switch has been removed; a configure-only test cannot rely on that legacy shortcut. The next step is to establish a reproducible direct CMake configure procedure (including required submodules and Python build dependencies) before spending CI time on a full native build.
+
+No PyTorch package was installed, no model training was run, and no Android source or APK was changed.
