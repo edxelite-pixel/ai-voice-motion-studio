@@ -19,8 +19,8 @@ The generic `espnet2.tasks.gan_tts` entry point is much broader: it registers JE
 ## Remaining direct model import hotspots
 
 1. **Monotonic alignment:** upstream VITS alignment module imports NumPy and Numba at module scope, converts tensors through CPU NumPy arrays, and selects a Cython or Numba implementation. The previously tested pure-Python/Torch replacement is promising but not integrated. Replace only after automated equivalence tests and edge-case review.
-2. **HiFi-GAN mel loss:** the VITS wrapper imports `MelSpectrogramLoss` from the HiFi-GAN loss module. The mel-filter implementation must be inspected at the pinned commit and tested against the current Torchaudio Slaney-filterbank candidate. Do not assume that replacing ESPnet's separate LogMel layer alone clears this import.
-3. **Conformer encoder:** VITS text encoder uses ESPnet's Conformer encoder, which imports legacy transformer/conformer helpers including the broad `nets_utils` module. That helper has module-level NumPy usage even though VITS primarily needs Torch mask/activation helpers. Prefer a small project-authored helper subset or lazy import changes; preserve the upstream math and test against reference outputs.
+2. **HiFi-GAN mel loss:** the current upstream `hifigan/loss.py` imports `LogMelFbank`; that imports `LogMel`, which imports `librosa` at module scope and constructs the mel matrix with `librosa.filters.mel`. `LogMel` also imports `make_pad_mask` from legacy `nets_utils`. This is a very narrow blocker: a TorchAudio Slaney mel matrix plus a small Torch-only padding-mask helper could remove librosa and this helper import from the mel-loss path. Exact matrix orientation, normalization, HTK/Slaney settings, log floor/base, dtype/device and gradient parity still need tests.
+3. **VITS text encoder:** the current upstream VITS `text_encoder.py` imports `espnet2.legacy.nets.pytorch_backend.conformer.encoder.Encoder` and `make_non_pad_mask` from the broad legacy `nets_utils`; it does not use the newer ASR `ConformerEncoder` class. The legacy `Encoder` itself imports `VGG2L` at module scope even though VITS passes `input_layer=None`, and it imports `get_activation` from `nets_utils`. This is an avoidable import-closure trap: a narrow first-party encoder implementation or carefully lazy legacy imports may be needed. Keep the same relative-position attention, Conformer blocks and macaron/conv settings; do not silently substitute a plain Transformer.
 4. **STFT / complex path:** posterior encoder and spectral loss helpers use STFT and complex tensor operations. Keep `torch-complex` only if the pinned import/runtime trace confirms it is actually required; its Apache-2.0 licence is compatible with the project's allowlist.
 5. **Device helpers:** `force_gatherable` and related helpers must be checked for module-scope NumPy imports. A narrow local implementation may be safer than importing a broad helper module.
 6. **GAN discriminator and generator blocks:** retain only the HiFi-GAN modules actually instantiated by the selected VITS configuration. Avoid importing the whole GAN-TTS registry.
@@ -39,6 +39,8 @@ The generic `espnet2.tasks.gan_tts` entry point is much broader: it registers JE
 
 Established architecturally:
 - generic ESPnet task registration and recipe machinery can be bypassed;
+- in current upstream source, the HiFi-GAN mel-loss `librosa` dependency is isolated behind `LogMelFbank -> LogMel`; this gives a concrete TorchAudio replacement target;
+- VITS text encoder's actual import is the legacy Conformer `Encoder`, not the newer ASR `ConformerEncoder`;
 - a custom WAV-only Dataset/collator can avoid the generic data stack;
 - the model's remaining hotspots are identifiable and narrow enough to audit individually.
 
@@ -54,9 +56,30 @@ No package was installed, no virtual environment was created, no training was ru
 
 ## Next gates
 
-1. Fetch and hash the exact pinned source files and create a machine-readable import manifest.
-2. Write the Torch-only alignment tests and math-replacement parity tests.
-3. Trace the selected Conformer/STFT/HiFi-GAN imports and remove or replace module-scope NumPy/librosa/SoundFile/Numba dependencies.
+1. Fetch and hash the exact pinned source files and create a machine-readable import manifest; current web inspection is upstream `master`, not yet a verified substitute for the pinned release.
+2. Implement and test a TorchAudio-based mel filterbank replacement against librosa's Slaney and HTK modes; verify the exact VITS defaults.
+3. Audit the legacy Conformer Encoder closure, especially module-scope `VGG2L`, `nets_utils`, attention, embedding and convolution imports; preserve VITS's architecture.
+4. Write the Torch-only alignment tests and math-replacement parity tests.
+5. Trace the selected STFT/HiFi-GAN imports and remove or replace module-scope NumPy/SciPy/SoundFile/librosa/Numba dependencies.
 4. Finish the WAV reader/collator test suite.
 5. Resolve exact Torch/TorchAudio binary artifact licences and the Python 3.13 compatibility shim before installing anything.
 6. Only then create an isolated environment and run a tiny synthetic/rights-cleared forward-backward training smoke test.
+
+
+## Follow-up: exact mel-loss and text-encoder import paths (2026-12-21)
+
+Public upstream source inspection gives a more precise dependency chain (these pages are current upstream branch, not a verified copy of the pinned release):
+
+- `vits.py` imports `MelSpectrogramLoss` from `hifigan.loss`.
+- `hifigan.loss` imports `LogMelFbank` from `tts.feats_extract.log_mel_fbank`.
+- `LogMelFbank` imports `LogMel` and `Stft`.
+- `layers.log_mel.LogMel` imports `librosa` at module scope and calls `librosa.filters.mel(...)` to build its matrix; it also imports legacy `make_pad_mask`.
+- This means the mel-loss blocker is narrower than a broad librosa dependency: replace the mel-matrix construction with a tested TorchAudio equivalent and use a local Torch padding mask. Confirm exact `htk`, Slaney normalization, matrix transpose, log base and clamp behavior against the pinned code.
+
+Text-encoder clarification:
+- VITS `text_encoder.py` imports `Encoder` from `legacy/.../conformer/encoder.py` and `make_non_pad_mask` from `nets_utils`.
+- The legacy `Encoder` imports `VGG2L` at module scope even though VITS config passes `input_layer=None`; it also imports `get_activation` from `nets_utils` and a set of attention, positional embedding, convolution and encoder-layer helpers.
+- Do not confuse this with `espnet2.asr.encoder.conformer_encoder.ConformerEncoder`; that newer module has a broader, different dependency closure and is not the direct VITS text encoder import.
+- A custom mask helper is easy; avoiding the eager `VGG2L` import likely requires either a small fork/lazy import upstream change or a minimal first-party implementation of the VITS-required legacy Conformer blocks. Preserve relative positional attention, macaron style and convolution module configuration.
+
+This is a stronger and more actionable map, but still not a pinned-commit executable import trace. No package installation, environment creation, training, Android code change or APK build occurred.
