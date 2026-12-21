@@ -237,9 +237,14 @@ def main() -> None:
         record_name = f"{dist_info}/RECORD"
         record = verify_record(archive, record_name)
 
-        license_candidates = [
+        license_related_paths = [
             name for name in names
-            if any(token in Path(name).name.lower() for token in ("license", "copying", "copyright"))
+            if any(token in name.lower() for token in ("license", "copying", "copyright"))
+        ]
+        license_candidates = [
+            name for name in license_related_paths
+            if not name.endswith("/")
+            and Path(name).name.lower() in {"license", "license.txt", "copying", "copying.txt"}
         ]
         bundled = []
         license_text = ""
@@ -262,7 +267,8 @@ def main() -> None:
                 "requires_dist": metadata.get_all("Requires-Dist", []),
             },
             "record_integrity": record,
-            "license_notice_file": license_candidates[0] if license_candidates else None,
+            "license_notice_files": license_candidates,
+            "license_related_paths": license_related_paths,
             "bundled_license_entries": bundled,
             "bundled_licenses_outside_allowlist": [
                 item for item in bundled if not item["allowlist_match"]
