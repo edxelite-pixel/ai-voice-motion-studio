@@ -20,6 +20,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Test audit parser
+        working-directory: research/torch_wheel_audit
+        run: python -m unittest discover -s tests -v
+      - name: Syntax-check auditor
+        run: python -m py_compile research/torch_wheel_audit/audit_wheel.py
       - name: Download wheel only (do not install)
         run: |
           python -m pip download --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu "torch==2.11.0+cpu" --dest wheelhouse
