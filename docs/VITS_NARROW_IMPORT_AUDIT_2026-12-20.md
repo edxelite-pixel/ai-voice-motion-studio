@@ -311,3 +311,31 @@ training harness yet. Next validation: Windows/MSVC and Linux build reproducibil
 pointer-wrapper input validation, multi-batch stress, and exact Torch 2.11
 compatibility. No dependency was installed, no training was run, no Android
 code changed, and no APK build was triggered.
+
+
+### Reproducible research package and cross-platform CI — 2026-12-21
+
+The independent pointer kernel and Torch wrapper are now committed under
+`research/vits_alignment/` (kept separate from the Android app and not imported
+by production code). The package contains:
+- Cython source for the CPU recurrence;
+- a Torch wrapper that converts score/mask tensors to contiguous CPU buffers,
+  calls the extension by data pointer, then restores original device/dtype;
+- a build script and pinned build-only requirements;
+- standard-library tests using `ctypes`, without importing Torch or NumPy.
+
+GitHub Actions run `50708575061` passed on both:
+- Windows Server runner, Python 3.13: compile and all tests passed.
+- Ubuntu runner, Python 3.13: compile and all tests passed.
+
+The test suite covers randomized batched exact recurrence parity, tie-rich
+scores, zero-length padded rows, extreme negative values and monotonic-path
+invariants. The local Torch wrapper was also smoke-tested with NumPy imports
+blocked. The research workflow is separate from the Android APK build.
+
+This raises confidence in the alignment solution substantially, but does not
+prove CUDA execution (the kernel intentionally runs on CPU), integration with
+the full ESPnet VITS forward/backward path, or the exact PyTorch 2.11 runtime.
+Windows/Linux extension build compatibility is now verified for the tested
+Python 3.13 toolchain. The candidate remains experimental until the full model
+and build-SBOM gates pass.
