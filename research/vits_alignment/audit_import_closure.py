@@ -60,9 +60,12 @@ def imports_in(path: Path, module_name: str) -> list[str]:
         if isinstance(node, ast.Import):
             found.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
-            base = absolute_from_import(
-                module_name, current_is_package, node.level, node.module
-            )
+            if node.level == 0:
+                base = node.module or ""
+            else:
+                base = absolute_from_import(
+                    module_name, current_is_package, node.level, node.module
+                )
             if base:
                 found.append(base)
             for alias in node.names:
