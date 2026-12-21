@@ -84,3 +84,30 @@ Relevant source:
 - `torch/_inductor/cpp_builder.py` adds the SLEEF library on Windows. Its Linux SLEEF include path is in the `config.is_fbcode()` branch, not the ordinary standalone Linux path. For a Linux-only CPU training build that does not use Inductor compilation, this looks avoidable; it does not clear the Windows route.
 - The ordinary desktop ATen CMake dependency remains unconditional unless patched, so the build still needs the narrowly scoped CMake change described above.
 - This review does not yet prove the entire Python/JIT/Inductor import and runtime closure is SLEEF-free. A source build plus binary and functional tests is still required.
+
+
+## New upstream positive finding — current PyTorch development branch
+
+A follow-up check of the current upstream PyTorch development branch found a documented build environment variable:
+
+- `USE_CPU_VECTORIZATION=0` disables vectorized CPU kernel variants (AVX2, AVX512, VSX, ZVECTOR, SVE) and builds only scalar DEFAULT kernels.
+- PyTorch's current `CONTRIBUTING.md` includes this setting in its recommended minimal CPU build configuration.
+- Current `cmake/Codegen.cmake` checks this environment variable before emitting AVX2/AVX512 and other vector capability definitions.
+
+This is better than manually forcing `CXX_AVX2_FOUND=FALSE` / `CXX_AVX512_FOUND=FALSE`: it is an upstream-documented knob on the current development branch.
+
+**Important version boundary:** this variable was not found in the pinned PyTorch v2.11.0 `cmake/Codegen.cmake` or its contributor build instructions. Do not assume it works on v2.11.0. It is available in the current development branch snapshot checked on 2026-12-21.
+
+**SLEEF is still not automatically removed.** Current `aten/src/ATen/CMakeLists.txt` still creates/links SLEEF inside the desktop non-Emscripten block. Therefore the remaining plan is:
+1. use the upstream `USE_CPU_VECTORIZATION=0` knob on a development-branch snapshot;
+2. verify generated ATen sources contain only scalar DEFAULT CPU capability;
+3. add the smallest CMake patch to skip SLEEF only when all vectorized CPU capabilities are disabled;
+4. scan all compiled sources and generated build/link commands for SLEEF headers, symbols and library references;
+5. run correctness/autograd/VITS tests, then benchmark training throughput.
+
+The upstream docs explicitly say this scalar-only build is suitable for correctness/dispatch work, **not CPU benchmarking**. It may be too slow for practical training, so it is a licence-feasibility experiment rather than a production training recommendation. We must measure before deciding.
+
+Current upstream source snapshots inspected:
+- `CONTRIBUTING.md`: blob `204098296ad284dd2cc51e5b04f9f8a304ccae3b`, lines 974 and 1097–1099.
+- `cmake/Codegen.cmake`: blob `7fedc5346b175e5de728e64d65bc325fac352b8d`, lines 378, 392, 428, 434 and 440.
+- `aten/src/ATen/CMakeLists.txt`: blob `f145143690dfb1a8780216cf1eed15e1532d915c`, SLEEF dependency remains in the desktop CPU build.
