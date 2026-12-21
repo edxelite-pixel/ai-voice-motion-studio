@@ -573,3 +573,8 @@ Added `research/vits_alignment/apply_espnet_narrow_patches.py`. It targets only 
 - VITS spline transform: replace its scalar NumPy logarithm with `math.log(math.expm1(...))`.
 
 The selected import audit also checked VGG2L and the VITS WaveNet/flow/duration modules: their inspected direct imports are Torch/Python-only. This is still a narrow source patch proposal, not proof that every transitive import has been eliminated. The script and its synthetic source-replacement tests were added to the cross-platform research CI; the current workflow run is pending at this checkpoint. No ESPnet checkout has been patched, no packages installed, and no model trained.
+
+
+### Reproducible patch-helper test result
+
+Research workflow run #15 (`50710510652`) passed on Ubuntu and Windows. It compiled the Cython extension, syntax-checked the patch helper and optional parity tests, and ran the synthetic patch-preparation unit tests. The tests validate that all eight source files have exactly one expected replacement and that a mismatch aborts before any writes. This validates patch preparation only; the script has not been applied to an actual ESPnet checkout.
