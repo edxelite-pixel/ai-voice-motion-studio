@@ -542,3 +542,17 @@ The installed Android TTS provider and its voices are third-party components gov
 - The scalar PyTorch source build remains a **research-only feasibility experiment**. No PyTorch package or model was installed, no third-party model/weights/voice data were copied into Android, and no production Android source or APK was changed.
 - Licence boundary remains unchanged: only MIT/Apache-2.0/BSD components with clear provenance may enter shipped app/runtime/assets. The pinned SLEEF BSL-1.0 source is outside the allowlist and is not approved; the experiment's narrow CMake guard omits its build/link path for this one Linux x86_64 scalar configuration. A successful compile does not clear PyTorch's full transitive dependency notices, native libraries, BLAS, Python dependencies or any other licence/provenance question.
 - Do not promote this route or integrate ESPnet/PyTorch into Android until the runtime smoke test, Python import, patched VITS forward/backward, full dependency/SBOM audit, and practical performance gates all pass. Latest verified Android build remains #100.
+
+
+### Additional candidate sweep — Chatterbox and compact Hindi Pocket TTS (2026-12-21)
+
+- Chatterbox Multilingual V3 is advertised at 500M parameters with Hindi + English and cross-language voice cloning under the upstream MIT project, but its training dataset identities/collection methods are undisclosed, the NVIDIA model card targets GPU deployment, Android ARM64 performance is unverified, and upstream says the project was retired/archived in August 2026. Not approved.
+- Chatterbox-Nano is 110M and advertised for CPU/on-device use, but is English-only; the separate Hindi single-language pack does not make one bilingual engine. Not approved.
+- A community 86 MB 4-bit Hindi Pocket TTS checkpoint advertises MIT, but is Hindi-only and its checkpoint/base-model/voice/training-data lineage is not fully cleared. Not approved.
+- Detailed candidate evidence and source links: `docs/ADDITIONAL_TTS_CANDIDATE_AUDIT_2026-12-20.md`. No Android source or APK changed.
+
+### PyTorch scalar runtime diagnostic run #20 update (2026-12-21)
+
+- Run #20 (`50816789586`) patch-validation passed; exact PyTorch v2.16.0 checkout, guarded patch, configure-only and C10 compile all passed. The full `torch_cpu` compile step remained in progress at the latest check; the C++ tensor/autograd smoke step had not started. No new result can yet be claimed.
+- The previous full CPU runtime compile in run #12 remains the verified result; the earlier smoke failure from run #16 remains unresolved. Do not claim the tensor/autograd test passes until a run emits the explicit PASS marker and succeeds.
+- No Python Torch package was installed, no ESPnet VITS forward/backward test or training was run, and no Android code/APK changed. Latest verified Android build remains #100.
