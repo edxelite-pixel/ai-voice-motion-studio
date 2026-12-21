@@ -85,6 +85,9 @@ jobs:
       - name: Apply verified narrow-import patch set
         run: |
           python research/vits_alignment/apply_espnet_narrow_patches.py espnet-source --apply
+      - name: Make first-party VITS helpers visible to the closure scanner
+        run: |
+          cp -R research/vits_alignment/vits_alignment espnet-source/vits_alignment
       - name: Audit selected VITS import closure
         run: |
           python research/vits_alignment/audit_import_closure.py espnet-source --output vits_import_closure.json
