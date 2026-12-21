@@ -511,3 +511,34 @@ Sources:
 - NVIDIA cuDNN EULA: https://docs.nvidia.com/cudnn/latest/reference/eula/
 
 No package was installed, no environment was created, no training was run, and no Android code or APK was changed in this follow-up.
+
+
+## Follow-up: first-party Torch-only VITS log-mel frontend — 2026-12-21
+
+### Implementation
+
+Added `research/vits_alignment/vits_alignment/vits_mel.py` with a narrow `LogMelFbank` replacement for the mono batched-waveform call pattern used by VITS. It composes the Torch-only `mel_filterbank.py` with `torch.stft`, real/imag magnitude calculation, log-mel projection, and frame masking. The STFT length-aware reflection padding follows the selected behavior in the pinned ESPnet `Stft.forward` path.
+
+A future minimal ESPnet fork can change only the `LogMelFbank` import in `espnet2/gan_tts/hifigan/loss.py` to this class. That lets the original adversarial/feature-match loss implementations remain in place while removing the eager chain `LogMelFbank -> Stft -> torch_complex / broad nets_utils` and `LogMel -> librosa`. The replacement is deliberately mono-only; that is the VITS waveform path being audited, not a general-purpose ESPnet frontend replacement.
+
+### Local parity experiment
+
+Using the existing local Python 3.13.5 / PyTorch 2.10.0 CPU / librosa 0.11 environment, the first-party implementation was compared against an independently constructed reference using librosa's mel matrix and the pinned length-aware STFT padding behavior:
+
+| Configuration | Max log-mel feature difference | Max input-gradient difference |
+|---|---:|---:|
+| 22,050 Hz / FFT 1024 / hop 256 / 80 mel / Slaney | 1.76e-6 | 7.23e-11 |
+| 16,000 Hz / FFT 512 / hop 160 / 80 mel / Slaney | 5.30e-6 | 1.13e-10 |
+| 22,050 Hz / FFT 1024 / hop 256 / 80 mel / HTK | 3.14e-6 | 1.04e-10 |
+| 24,000 Hz / FFT 1024 / hop 256 / 100 mel / 20–12,000 Hz | 4.65e-6 | 9.73e-11 |
+
+Feature lengths matched exactly in all four configurations. This is a local prototype experiment on Torch 2.10 CPU, not the pinned Torch 2.11 runtime. A repeatable manual parity test was added at `manual_tests/test_vits_mel.py`; it is not part of the dependency-light Cython CI because that CI intentionally does not install PyTorch or librosa.
+
+### Current boundary
+
+- The new frontend and parity test are committed; CI syntax-checks the frontend.
+- The manual PyTorch/librosa test has not yet been run from the committed repository checkout.
+- The custom VITS import patch has not yet been applied to an ESPnet fork.
+- No full VITS constructor, forward/backward, optimizer step, dataset reader, or training run has been executed.
+- PyTorch 2.11 CPU wheel artifact SBOM remains open; no package was installed.
+- No Android code or APK was changed.
