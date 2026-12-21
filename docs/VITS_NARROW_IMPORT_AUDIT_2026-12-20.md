@@ -244,3 +244,7 @@ Across 720 generated shape/length combinations, padding and non-padding masks we
 
 ### Current conclusion
 The VITS neural core looks more amenable to a narrowly maintained Torch-only fork than the earlier broad dependency map suggested. The largest remaining core blocker is monotonic alignment; the largest active loss-path blocker is librosa, for which TorchAudio matrix parity evidence is already strong. Exact PyTorch/TorchAudio wheel and native-library licence review remains an independent unresolved gate. No dependencies were installed, no model was trained, no Android code changed, and no APK build was triggered.
+
+
+### Scalar NumPy-to-math replacement check
+The exact pinned VITS transform uses `np.log(np.exp(1 - min_derivative) - 1)` to compute a scalar constant. A no-install local comparison of that expression with `math.log(math.expm1(x))` over seven values of `x` from 0.9 through 0.9999999999 showed maximum absolute difference `2.22e-16` (double precision). This supports the scalar replacement for the tested range; it is not a full VITS flow test.
