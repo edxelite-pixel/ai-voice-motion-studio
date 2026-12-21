@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import re
 import subprocess
 from pathlib import Path
 
@@ -28,15 +27,15 @@ def main() -> None:
     aten = (root / "aten/src/ATen/CMakeLists.txt").read_text(encoding="utf-8")
 
     assert "include(cmake/EnvVarForwarding.cmake)" in root_cmake
-    assert re.search(r'select = re\\.compile\\(r"\\^\\(BUILD_\\|USE_\\|CMAKE_\\)', forwarding), (
+    assert 'select = re.compile(r"^(BUILD_|USE_|CMAKE_)' in forwarding, (
         "USE_* environment variables are no longer generically forwarded"
     )
     for capability in ("AVX512", "AVX2", "VSX", "ZVECTOR", "SVE256"):
-        pattern = (
-            rf'if\\(CXX_{capability}_FOUND AND NOT '
-            r'"\\$ENV\\{USE_CPU_VECTORIZATION\\}" STREQUAL "0"\\)'
+        guard = (
+            f'if(CXX_{capability}_FOUND AND NOT '
+            '"$ENV{USE_CPU_VECTORIZATION}" STREQUAL "0")'
         )
-        if not re.search(pattern, codegen):
+        if guard not in codegen:
             raise SystemExit(
                 f"Scalar-only guard missing for {capability}; source contract changed"
             )
