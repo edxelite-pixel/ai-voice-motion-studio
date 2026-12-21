@@ -118,27 +118,33 @@ jobs:
             exit 1
           fi
           echo "PASS: generated Ninja graph has no SLEEF reference."
-      - name: Compile ATen CPU libraries
+      - name: Compile PyTorch CPU runtime target
         working-directory: pytorch-source
         run: |
-          cmake --build build --target ATen --parallel 2
-          find build -type f \( -name 'libATen*.a' -o -name 'libATen*.so' \) -print | tee ../aten-libraries.txt
-          test -s ../aten-libraries.txt
-          while IFS= read -r lib; do
-            if nm -u "$lib" 2>/dev/null | grep -Eiq 'Sleef_|sleef'; then
-              echo "Unexpected unresolved SLEEF symbol in $lib"
-              nm -u "$lib" | grep -Ei 'Sleef_|sleef'
-              exit 1
-            fi
-          done < ../aten-libraries.txt
-          echo "ATen libraries compiled; no unresolved SLEEF symbols found."
-      - name: Upload configure, C10 and ATen audit evidence
+          cmake --build build --target help | tee ../available-build-targets.txt
+          grep -Eq '(^|[[:space:]])torch_cpu([[:space:]]|$)' ../available-build-targets.txt
+          cmake --build build --target torch_cpu --parallel 2
+          cpu_lib="$(find build -type f -name 'libtorch_cpu.so' -print -quit)"
+          test -n "$cpu_lib"
+          readelf -d "$cpu_lib" | tee ../torch-cpu-dynamic-section.txt
+          if nm -D -u "$cpu_lib" 2>/dev/null | grep -Eiq 'Sleef_|sleef'; then
+            echo "Unexpected unresolved SLEEF symbol in libtorch_cpu.so"
+            nm -D -u "$cpu_lib" | grep -Ei 'Sleef_|sleef'
+            exit 1
+          fi
+          if readelf -d "$cpu_lib" | grep -Eiq 'sleef|libgomp'; then
+            echo "Unexpected SLEEF or libgomp dynamic dependency in libtorch_cpu.so"
+            exit 1
+          fi
+          echo "PyTorch CPU runtime target compiled; no direct SLEEF/libgomp dependency or unresolved SLEEF symbol."
+      - name: Upload configure, C10 and CPU runtime audit evidence
         uses: actions/upload-artifact@v4
         with:
-          name: pytorch-scalar-aten-audit
+          name: pytorch-scalar-cpu-runtime-audit
           path: |
             pytorch-source/build/CMakeCache.txt
             pytorch-source/build/build.ninja
             c10-dynamic-section.txt
-            aten-libraries.txt
+            torch-cpu-dynamic-section.txt
+            available-build-targets.txt
           if-no-files-found: error
