@@ -166,6 +166,7 @@ def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dic
     for member in binaries:
         imports = []
         symlink_target = None
+        data = b""
         try:
             data, symlink_target = read_member(member)
             if data[:2] != b"MZ":
