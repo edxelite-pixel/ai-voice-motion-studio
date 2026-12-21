@@ -1,13 +1,16 @@
 #include <ATen/ATen.h>
 
-#include <cmath>
 #include <iostream>
 
 int main() {
+  std::cerr << "SMOKE: entered main\n";
   auto options = at::TensorOptions().dtype(at::kDouble).requires_grad(true);
   auto input = at::tensor({1.0, 2.0, 3.0}, options);
+  std::cerr << "SMOKE: tensor created\n";
   auto loss = (input * input).sum();
+  std::cerr << "SMOKE: loss computed\n";
   loss.backward();
+  std::cerr << "SMOKE: backward completed\n";
 
   auto actual = input.grad();
   if (!actual.defined()) {
