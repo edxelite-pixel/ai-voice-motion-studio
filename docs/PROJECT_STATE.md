@@ -380,3 +380,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Cython official project license is Apache-2.0. Candidate is not yet integrated; Windows/MSVC, exact PyTorch 2.11, build-SBOM, multi-batch stress and pointer validation remain open.
 - Detailed results: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
 - No training, Android code change or APK build.
+
+
+### Reproducible Cython alignment package and cross-platform CI — 2026-12-21
+
+- Added an experimental isolated package at `research/vits_alignment/`: Cython pointer kernel, Torch wrapper, build setup, pinned build-only tools and standard-library tests. Production Android code does not import it.
+- GitHub Actions run `50708575061` passed on Windows Server and Ubuntu, Python 3.13; both compiled the extension and passed the randomized/tie/zero-length/extreme-score/path-invariant tests.
+- The extension build/test suite uses no NumPy or Numba. Local Torch wrapper smoke also passed while NumPy imports were blocked.
+- This verifies cross-platform compilation and kernel tests, not full ESPnet VITS training, CUDA alignment or exact PyTorch 2.11 integration.
+- Detailed audit: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- No Android code changed and no APK build was triggered.
