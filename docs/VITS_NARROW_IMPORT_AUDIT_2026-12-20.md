@@ -83,3 +83,126 @@ Text-encoder clarification:
 - A custom mask helper is easy; avoiding the eager `VGG2L` import likely requires either a small fork/lazy import upstream change or a minimal first-party implementation of the VITS-required legacy Conformer blocks. Preserve relative positional attention, macaron style and convolution module configuration.
 
 This is a stronger and more actionable map, but still not a pinned-commit executable import trace. No package installation, environment creation, training, Android code change or APK build occurred.
+
+
+## Exact pinned-source verification and mel parity experiment — 2026-12-21
+
+### Exact source pin verified
+
+The following raw source files were fetched successfully from ESPnet commit
+`15aec4e0a7f64609f16198e93c31345346e4c06c` (the release-attested source pin):
+
+- `espnet2/gan_tts/vits/vits.py`
+- `espnet2/gan_tts/vits/generator.py`
+- `espnet2/gan_tts/vits/text_encoder.py`
+- `espnet2/gan_tts/hifigan/loss.py`
+- `espnet2/tts/feats_extract/log_mel_fbank.py`
+- `espnet2/layers/log_mel.py`
+- `espnet2/layers/stft.py`
+- `espnet2/legacy/nets/pytorch_backend/conformer/encoder.py`
+- `espnet2/legacy/nets/pytorch_backend/conformer/encoder_layer.py`
+- `espnet2/legacy/nets/pytorch_backend/conformer/convolution.py`
+- `espnet2/legacy/nets/pytorch_backend/nets_utils.py`
+- legacy transformer attention, embedding, layer_norm, multi_layer_conv,
+  positionwise_feed_forward and repeat modules.
+
+This closes the previous source-retrieval gap for these paths. It is still a
+static source audit, not an executable import trace of the complete model.
+
+### Confirmed mel-loss chain at the exact pin
+
+`VITS` imports `MelSpectrogramLoss` from `hifigan/loss.py`.
+That class constructs `LogMelFbank`, which constructs `Stft` and `LogMel`.
+The pinned `layers/log_mel.py` imports `librosa` at module scope and builds:
+
+```python
+librosa.filters.mel(
+    sr=fs, n_fft=n_fft, n_mels=n_mels,
+    fmin=fmin, fmax=fmax, htk=htk
+).T
+```
+
+It then multiplies magnitude features by the transposed matrix, clamps to
+`1e-10`, and applies natural log, log2, log10, or a general logarithm base.
+The mel matrix uses librosa's default Slaney normalization. The pinned
+`Stft` also imports `make_pad_mask` from the broad legacy `nets_utils`
+module. Thus one small Torch-only mask implementation can serve both the
+LogMel and STFT paths; the replacement must preserve mask shapes, bool dtype,
+device placement and length-dimension behavior used by these two call sites.
+
+### TorchAudio parity experiment
+
+A no-install local experiment compared the pinned librosa matrix construction
+with:
+
+```python
+torchaudio.functional.melscale_fbanks(
+    n_freqs=n_fft // 2 + 1,
+    f_min=fmin,
+    f_max=fmax,
+    n_mels=n_mels,
+    sample_rate=fs,
+    norm="slaney",
+    mel_scale="slaney" if not htk else "htk",
+)
+```
+
+Six configurations were tested, including the VITS MelSpectrogramLoss defaults
+(22,050 Hz, FFT 1,024, 80 bands, 0 Hz to Nyquist, Slaney scale), a non-default
+80–7,600 Hz range, HTK mode, 16 kHz and 24 kHz configurations.
+
+| Test | Maximum absolute matrix difference |
+|---|---:|
+| VITS defaults, 22.05 kHz / FFT 1024 / 80 mel | 7.27e-8 |
+| 22.05 kHz / FFT 1024 / 80 mel / 80–7600 Hz | 8.38e-8 |
+| 22.05 kHz / FFT 1024 / HTK | 7.45e-8 |
+| 16 kHz / FFT 512 / 80 mel | 6.89e-8 |
+| 16 kHz / FFT 1024 / 80–7600 Hz | 9.31e-8 |
+| 24 kHz / FFT 1024 / 100 mel | 1.25e-7 |
+
+For a random differentiable feature tensor using the VITS default matrix,
+maximum absolute difference after matrix multiplication, clamp and log10 was
+2.63e-6; absolute L1-loss difference was 2.98e-8; maximum absolute input
+gradient difference was 3.32e-9.
+
+**Environment limitation:** this experiment used the pre-existing local
+PyTorch 2.10.0+cpu and TorchAudio 2.10.0+cpu environment with librosa 0.11.0.
+It did not install or modify packages. It is not yet the required exact
+PyTorch/TorchAudio 2.11.0 parity test, nor a full waveform/STFT gradient test.
+The result is strong evidence that the matrix substitution is viable, not
+permission to patch the training stack yet.
+
+### Corrected text-encoder dependency finding
+
+At the exact pin, VITS TextEncoder imports the legacy Conformer `Encoder`
+and `make_non_pad_mask` from `nets_utils`. The legacy Encoder imports
+`get_activation` from the same broad helper module and imports `VGG2L`
+at module scope, but only constructs VGG2L when `input_layer == "vgg2l"`;
+VITS passes `input_layer=None`. The fetched VGG2L module itself is Torch-only.
+The legacy transformer embedding module imports `dim_1_layer_norm` from
+`espnet2.asr.frontend.cnn`; that module's inspected imports are Torch and
+the abstract Torch frontend only.
+
+The practical narrow patch target is therefore smaller than replacing the
+whole Conformer: remove the broad `nets_utils` import from the selected
+Conformer/TextEncoder/STFT paths by supplying tested local implementations of
+`get_activation`, `make_non_pad_mask` and `make_pad_mask`. Keep the legacy
+Conformer math unchanged initially. Audit any additional imports reached by
+the full selected module closure before deciding whether a first-party fork is
+needed.
+
+### Next tests
+
+1. Port the matrix and log-mel parity test to the exact supported
+   PyTorch/TorchAudio 2.11.0 combination once the artifact licence gate is
+   cleared; include full random-waveform STFT-to-logmel forward and backward.
+2. Add mask parity tests for all selected call patterns: `xs=None`,
+   2D/3D reference tensors, `length_dim=1`, device placement, zero/full
+   lengths and padded batch rows.
+3. Verify VITS defaults at construction, including the loss's exact
+   `fs/n_fft/hop_length/window/n_mels/fmin/fmax/htk/log_base` values.
+4. Continue the pinned import closure through generator, posterior encoder,
+   flow, duration predictor, HiFi-GAN generator/discriminators and device
+   helpers; record all direct NumPy/Numba/SciPy/SoundFile/librosa imports.
+5. Do not install dependencies, train, or change Android code until the
+   source closure and exact binary-wheel/native-library licence review pass.
