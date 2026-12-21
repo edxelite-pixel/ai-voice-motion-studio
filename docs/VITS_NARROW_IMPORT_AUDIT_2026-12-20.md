@@ -562,7 +562,7 @@ Official wheel index: https://download.pytorch.org/whl/torch/
 
 ## Follow-up: reproducible ESPnet narrow-import patch set — 2026-12-21
 
-Added `research/vits_alignment/apply_espnet_narrow_patches.py`. It targets only ESPnet commit `15aec4e0a7f64609f16198e93c31345346e4c06c`, refuses any other checkout, validates every expected source snippet exactly once before writing any file, and defaults to a dry-run. With `--apply`, it changes eight pinned files:
+Added `research/vits_alignment/apply_espnet_narrow_patches.py`. It targets only ESPnet commit `15aec4e0a7f64609f16198e93c31345346e4c06c`, refuses any other checkout, validates every expected source snippet exactly once before writing any file, and defaults to a dry-run. With `--apply`, it changes nine pinned files:
 
 - HiFi-GAN loss: use the first-party Torch-only `vits_mel.LogMelFbank`.
 - VITS TextEncoder, PosteriorEncoder and Generator: use the narrow `torch_compat.make_non_pad_mask`.
@@ -578,3 +578,36 @@ The selected import audit also checked VGG2L and the VITS WaveNet/flow/duration 
 ### Reproducible patch-helper test result
 
 Research workflow run #15 (`50710510652`) passed on Ubuntu and Windows. It compiled the Cython extension, syntax-checked the patch helper and optional parity tests, and ran the synthetic patch-preparation unit tests. The tests validate that all eight source files have exactly one expected replacement and that a mismatch aborts before any writes. This validates patch preparation only; the script has not been applied to an actual ESPnet checkout.
+
+## Follow-up: complete first-party helper import traversal and cross-platform audit — 2026-12-21
+
+### FlashAttention optional dependency removed
+
+The exact pinned Conformer attention module attempted to import optional `flash_attn` at module scope even when VITS uses the default PyTorch attention path. The pinned patch set now removes that eager import and leaves the optional function handles unset. If a future config explicitly requests FlashAttention, the existing guarded fallback path returns to standard attention. This keeps FlashAttention out of the VITS training dependency closure.
+
+The pinned patch script now validates and applies nine source-file edits, including this attention change. It refuses a different ESPnet commit and validates every expected source fragment before writing.
+
+### Full selected Python import closure
+
+The AST scanner was corrected to follow absolute imports, package-relative imports and the first-party `vits_alignment` helper package. On the exact ESPnet release pin, it traversed 38 Python modules starting from `espnet2.gan_tts.vits.vits`, including:
+- VITS model, generator, flow, posterior/text encoders and duration predictor;
+- HiFi-GAN loss/generator/residual blocks;
+- Conformer, transformer attention/subsampling and VGG2L;
+- first-party `torch_compat`, `maximum_path`, `vits_mel` and `mel_filterbank` helpers.
+
+Result: **zero forbidden imports** and zero unresolved ESPnet imports. The external roots were Python standard-library modules, `torch`, `typeguard`, and the first-party helper package. `flash_attn`, NumPy, librosa, torchaudio, SoundFile, omniio, Numba, torch_complex, ESPnet model-zoo, tqdm, and eSpeak/G2P were not in the traversed closure.
+
+Scope caveat: this is an AST-based static import audit, not an executed Python import. Dynamic imports are not covered, and the compiled Cython extension is not traversed as Python source. The Cython extension is separately built and tested on Windows and Ubuntu.
+
+### Latest combined CI
+
+Research workflow run #49 (`50712520005`) passed all five jobs:
+- Ubuntu Cython compile, syntax checks and alignment tests;
+- Windows Cython compile, syntax checks and alignment tests;
+- exact ESPnet source checkout, nine-file patch application, 38-module import closure and syntax compilation;
+- Linux PyTorch CPU wheel artifact inspection;
+- Windows PyTorch CPU wheel artifact inspection.
+
+See `docs/PYTORCH_CPU_WHEEL_AUDIT_2026-12-21.md` for the wheel decision. Neither wheel is approved under the current licence policy.
+
+No PyTorch package was installed, no VITS model constructor/forward/backward or training step was run, and no Android app code or APK was changed.
