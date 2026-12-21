@@ -31,6 +31,19 @@ Files: third_party/beta
         self.assertTrue(parsed[0]["allowlist_match"])
         self.assertFalse(parsed[1]["allowlist_match"])
 
+    def test_parses_windows_crlf_license_inventory_and_exception_labels(self):
+        text = (
+            "Name: runtime\\r\\n"
+            "License: Apache-2.0 with exception\\r\\n"
+            "Files: third_party/runtime\\r\\n"
+            "  For details, see: third_party/runtime/LICENSE\\r\\n"
+        )
+        parsed = parse_bundled_licenses(text)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["name"], "runtime")
+        self.assertEqual(parsed[0]["license"], "Apache-2.0 with exception")
+        self.assertFalse(parsed[0]["allowlist_match"])
+
     def test_record_verification_checks_hash_and_size(self):
         payload = b"wheel payload"
         digest = base64.urlsafe_b64encode(
