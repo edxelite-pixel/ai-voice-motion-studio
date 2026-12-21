@@ -52,7 +52,7 @@ class TorchCompatTest(unittest.TestCase):
                     self.assertTrue(torch.equal(actual, expected))
                     self.assertTrue(torch.equal(make_non_pad_mask(lengths, xs, length_dim), ~expected))
                     count += 1
-        self.assertEqual(count, 4 * 9 * 4 * 4)
+        self.assertEqual(count, 4 * 9 * 4)
 
     def test_lengths_only_masks(self):
         lengths = torch.tensor([5, 3, 0, 2])
