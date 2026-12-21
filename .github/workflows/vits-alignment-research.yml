@@ -66,3 +66,35 @@ jobs:
           name: pytorch-2.11-cpu-wheel-audit
           path: torch_cpu_wheel_audit.json
           if-no-files-found: warn
+
+  audit-patched-espnet-import-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+      - name: Check out exact ESPnet source pin
+        uses: actions/checkout@v4
+        with:
+          repository: espnet/espnet
+          ref: 15aec4e0a7f64609f16198e93c31345346e4c06c
+          path: espnet-source
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Apply verified narrow-import patch set
+        run: |
+          python research/vits_alignment/apply_espnet_narrow_patches.py espnet-source --apply
+      - name: Audit selected VITS import closure
+        run: |
+          python research/vits_alignment/audit_import_closure.py espnet-source --output vits_import_closure.json
+      - name: Syntax-check patched VITS modules
+        run: |
+          python -m compileall -q espnet-source/espnet2/gan_tts/vits espnet-source/espnet2/gan_tts/hifigan espnet-source/espnet2/gan_tts/wavenet espnet-source/espnet2/legacy/nets/pytorch_backend/conformer
+      - name: Upload import closure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: espnet-vits-import-closure
+          path: vits_import_closure.json
+          if-no-files-found: warn
