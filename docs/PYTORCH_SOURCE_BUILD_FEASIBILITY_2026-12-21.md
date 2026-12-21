@@ -76,3 +76,11 @@ Relevant source:
 - AVX feature probe/cache logic: https://github.com/pytorch/pytorch/blob/v2.11.0/cmake/Modules/FindAVX.cmake
 - CPU capability generation: https://github.com/pytorch/pytorch/blob/v2.11.0/cmake/Codegen.cmake
 - AVX2/AVX512 SLEEF includes: https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/cpu/vec/vec256/vec256_float.h and https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/cpu/vec/vec512/vec512_float.h
+
+
+## Exact v2.11.0 optional SLEEF consumers checked
+
+- `torch/csrc/jit/tensorexpr/llvm_codegen.cpp` looks up vector SLEEF symbols dynamically through `jit_->hasSymbol(sleefName)`. This code can fall back when the symbol is not present; it is not evidence that the shared library must always be bundled. The exact runtime path still needs a smoke test with no SLEEF library.
+- `torch/_inductor/cpp_builder.py` adds the SLEEF library on Windows. Its Linux SLEEF include path is in the `config.is_fbcode()` branch, not the ordinary standalone Linux path. For a Linux-only CPU training build that does not use Inductor compilation, this looks avoidable; it does not clear the Windows route.
+- The ordinary desktop ATen CMake dependency remains unconditional unless patched, so the build still needs the narrowly scoped CMake change described above.
+- This review does not yet prove the entire Python/JIT/Inductor import and runtime closure is SLEEF-free. A source build plus binary and functional tests is still required.
