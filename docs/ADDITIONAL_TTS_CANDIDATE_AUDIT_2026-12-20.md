@@ -64,6 +64,28 @@ Dataset listing: https://www.cognegicanetworks.com/datasets/tts-frontend-convers
 - Public page does not expose a price, downloadable sample, full contract, complete data card, legal-entity verification or an actual delivered source manifest. Claims have not been independently verified.
 - **Decision: procurement lead only, not cleared data.** Before purchase or training, require a signed contract expressly allowing model training, commercial deployment and redistribution of resulting weights, plus speaker consent forms, source/provenance logs, sample data, transcript QA report, deletion/withdrawal terms and a fixed quote. Confirm whether both Hindi and English hours are guaranteed per speaker.
 
+
+## Chatterbox Multilingual V3 / Chatterbox-Nano — not approved (2026-12-21 follow-up)
+
+Official project: https://github.com/resemble-ai/chatterbox
+Official model card: https://huggingface.co/ResembleAI/chatterbox
+
+- The current upstream README describes Multilingual V3 as a 500M-parameter model supporting 23+ languages, including Hindi and English, with cross-language voice cloning. It also lists a separate Hindi single-language pack (500M); that pack alone does not satisfy the same-engine Hindi + English requirement.
+- The same upstream README lists Chatterbox-Nano at 110M parameters and CPU/on-device inference, but explicitly English-only. It is therefore not a Hindi-English solution.
+- The project README states that Chatterbox was retired research as of August 2026 and is no longer maintained. The repository remains archived under MIT, but this does not establish that every model checkpoint, voice asset, dataset and dependency is cleared for redistribution.
+- The NVIDIA model card reports the multilingual model is optimized for NVIDIA GPU systems and lists NVIDIA GPU deployment hardware; its training dataset identities and collection methods are undisclosed. No Android ARM64 CPU/NNAPI/NDK benchmark or deployable Android package was established.
+- Upstream inference imports Torch, librosa, perth, safetensors and Hugging Face Hub. Each dependency and the Perth watermark component would need exact version/licence and Android-compatibility review; no such full closure audit has been completed.
+- **Decision: not approved.** The multilingual checkpoint is too large for the current phone-first baseline, training-data provenance is undisclosed, Android performance is unproven, and upstream is archived. Nano is smaller but English-only. Do not integrate.
+
+## Hindi Pocket TTS community quantization — not approved (2026-12-21 follow-up)
+
+Model card: https://huggingface.co/prasadvittaldev/pocket-tts-hindi-female-syspin
+
+- A community repository advertises an 86 MB 4-bit, approximately 110M-parameter, 24 kHz Hindi single-voice Pocket TTS checkpoint under MIT.
+- It is Hindi-only, so it does not satisfy the shared Hindi + English engine requirement. The community model card's MIT declaration does not by itself clear the upstream base model, synthetic/teacher-generated source speech, voice identity, or full training-data provenance for commercial redistribution.
+- No official Android ARM64 package or target-phone benchmark was established in this review.
+- **Decision: not approved.** Keep as a Hindi-only research lead; do not bundle or adapt until exact checkpoint lineage, voice/data rights and runtime closure are verified.
+
 ## Next action
 
 Continue looking for a fully provenance-cleared bilingual model. In parallel, assess a clean-room single-speaker training experiment only if the data rights and compute budget are viable. Do not begin My Voice production UI or change the Android app until an engine and its complete data/dependency chain pass review.
