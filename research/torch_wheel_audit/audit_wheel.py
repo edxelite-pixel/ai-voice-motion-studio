@@ -144,7 +144,7 @@ def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dic
     external = set()
 
     def c_string(data: bytes, offset: int) -> str:
-        end = data.find(b"\\0", offset)
+        end = data.find(b"\0", offset)
         if end < 0:
             end = len(data)
         return data[offset:end].decode("ascii", "replace")
@@ -172,7 +172,7 @@ def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dic
             if data[:2] != b"MZ":
                 raise ValueError(f"missing MZ signature; first bytes={data[:8].hex()}")
             pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
-            if data[pe_offset:pe_offset + 4] != b"PE\\0\\0":
+            if data[pe_offset:pe_offset + 4] != b"PE\0\0":
                 raise ValueError("missing PE signature")
             coff = pe_offset + 4
             section_count = struct.unpack_from("<H", data, coff + 2)[0]
