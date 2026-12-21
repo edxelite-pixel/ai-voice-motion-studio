@@ -170,3 +170,15 @@ A small research patch has now been added under `research/torch_source_build/`:
 **CI result:** workflow run `50715385023` completed successfully. All three unit tests passed, both Python files syntax-checked, and the exact PyTorch v2.16.0 CMake file was successfully patched and verified. The first run failed on a test-ordering bug; that was corrected and the subsequent run passed.
 
 **Scope limit:** this is a patch-application/static-validation pass only. It did not configure or compile PyTorch, inspect produced ELF binaries, install Torch, run VITS, or benchmark training. The SLEEF dependency is not yet cleared for shipping. The next gate is an actual Linux x86_64 source configure/build and post-build binary audit.
+
+
+### Follow-up source evidence: vector SLEEF calls are capability-gated
+
+The exact v2.16.0 source was checked in the four x86 vector headers:
+- `vec256_float.h` and `vec256_double.h` include `sleef.h` only under `CPU_CAPABILITY_AVX2`.
+- `vec512_float.h` and `vec512_double.h` include `sleef.h` only under `CPU_CAPABILITY_AVX512`.
+- Their SLEEF function calls are inside the corresponding AVX2/AVX512 specialization blocks.
+
+The exact v2.16.0 `cmake/Codegen.cmake` adds only DEFAULT when `USE_CPU_VECTORIZATION=0`; the AVX2, AVX512, VSX, ZVECTOR and SVE capability additions are all gated by that environment variable. This gives a concrete source-level reason to expect those vector-header SLEEF calls not to compile in the proposed x86 scalar-only build.
+
+Still, this is not a complete binary proof. The TensorExpr LLVM SLEEF declarations remain a separate consumer, hence the non-LLVM requirement. The final compiled objects and link dependencies must be inspected after a real build.
