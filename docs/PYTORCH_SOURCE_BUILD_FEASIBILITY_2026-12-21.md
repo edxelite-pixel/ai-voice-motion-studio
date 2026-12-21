@@ -155,3 +155,18 @@ The option does not remove SLEEF from the build by itself:
 - If the generic build still references SLEEF, stop and do not broaden the patch without identifying the exact consumer.
 
 This is a materially better, testable route than the old v2.11 experiment, but it is not a cleared licence chain or a successful build. No PyTorch package has been installed, no source build or training has been run, and no Android code has changed.
+
+
+## Guarded SLEEF patch implemented and CI-validated (2026-12-21)
+
+A small research patch has now been added under `research/torch_source_build/`:
+
+- `patch_scalar_x86_sleef.py` validates the exact PyTorch v2.16.0 commit `27e20e8715c941909a0fabc8d9efb408936a04b1` and makes one exact CMake edit.
+- The edit skips the ATen SLEEF setup/link block only for Linux x86_64 when the environment has `USE_CPU_VECTORIZATION=0` and CMake has `USE_LLVM` disabled. All other configurations retain the upstream block.
+- Re-application and source-shape mismatches are rejected rather than fuzzy-patched.
+- Unit tests cover the four guards, preservation of the original block, unexpected upstream shape and repeat application.
+- Dedicated GitHub Actions workflow checks out the exact upstream commit, runs the unit tests, dry-runs the patch, applies it and asserts the guard is present.
+
+**CI result:** workflow run `50715385023` completed successfully. All three unit tests passed, both Python files syntax-checked, and the exact PyTorch v2.16.0 CMake file was successfully patched and verified. The first run failed on a test-ordering bug; that was corrected and the subsequent run passed.
+
+**Scope limit:** this is a patch-application/static-validation pass only. It did not configure or compile PyTorch, inspect produced ELF binaries, install Torch, run VITS, or benchmark training. The SLEEF dependency is not yet cleared for shipping. The next gate is an actual Linux x86_64 source configure/build and post-build binary audit.
