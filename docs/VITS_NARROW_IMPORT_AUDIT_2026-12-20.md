@@ -542,3 +542,12 @@ Feature lengths matched exactly in all four configurations. This is a local prot
 - No full VITS constructor, forward/backward, optimizer step, dataset reader, or training run has been executed.
 - PyTorch 2.11 CPU wheel artifact SBOM remains open; no package was installed.
 - No Android code or APK was changed.
+
+
+### Exact CPU wheel availability and bundled-notice mechanism
+
+The official PyTorch wheel index lists Python 3.13 CPU artifacts for both Windows x64 (`torch-2.11.0+cpu-cp313-cp313-win_amd64.whl`) and Linux x86_64 (`torch-2.11.0+cpu-cp313-cp313-manylinux_2_28_x86_64.whl`). This confirms a CPU-only wheel exists for the Windows workstation path described in the historical brief as well as Linux. The wheel itself has not been downloaded.
+
+The exact PyTorch `v2.11.0` `setup.py` defines a wheel-build step that concatenates the main `LICENSE` with `third_party/LICENSES_BUNDLED.txt`, generating a combined wheel `LICENSE.txt` from the populated third-party source tree. The checked-in release-tagged `third_party/LICENSES_BUNDLED.txt` currently lists only miniz-3.0.2 (MIT), which is not sufficient evidence for the final wheel because the wheel build regenerates the bundle. Therefore the next artifact gate must inspect the actual CPU wheel's generated licence bundle, `RECORD`, binary libraries and transitive Python requirements, then calculate and pin the exact SHA256 locally. A source-tree licence file or PyTorch's BSD-3-Clause package metadata cannot substitute for that artifact inspection.
+
+Official wheel index: https://download.pytorch.org/whl/torch/
