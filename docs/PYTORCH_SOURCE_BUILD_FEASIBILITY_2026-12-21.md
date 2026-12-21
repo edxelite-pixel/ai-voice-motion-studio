@@ -195,6 +195,10 @@ The patch workflow now checks more than the ATen edit itself. It checks the exac
 
 **CI result:** workflow run #5 (`50721711586`) completed successfully. Unit tests, Python syntax checks, exact source checkout, patch application and all static source-contract checks passed.
 
-**Important boundary:** this is still a static contract check. It does not run CMake configure, generate ATen build files, compile PyTorch, or prove the final ELF is free of SLEEF. The v2.16.0 environment-forwarding documentation also confirms that the old `CMAKE_ONLY` setup.py switch has been removed; a configure-only test cannot rely on that legacy shortcut. The next step is to establish a reproducible direct CMake configure procedure (including required submodules and Python build dependencies) before spending CI time on a full native build.
+**Important boundary:** this is still a static contract check. It does not run CMake configure, generate ATen build files, compile PyTorch, or prove the final ELF is free of SLEEF.
+
+A configure-only route was found in the pinned v2.16.0 source: `tools/build_libtorch.py --rerun-cmake --cmake-only`. It calls CMake with `BUILD_PYTHON=OFF` and exits immediately after successful configuration, before compiling. This is distinct from the removed setup.py `CMAKE_ONLY` environment switch. The script still requires a complete source checkout/submodules and CMake/Python build prerequisites. This gives us a bounded next CI experiment: verify that the patched scalar configuration can generate CMake files without paying for a full PyTorch compile.
+
+No CMake configure/compile has been run yet. No PyTorch package was installed, no model training was run, and no Android source or APK was changed.
 
 No PyTorch package was installed, no model training was run, and no Android source or APK was changed.
