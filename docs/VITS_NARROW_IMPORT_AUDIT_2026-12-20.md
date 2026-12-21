@@ -458,3 +458,27 @@ including 2D, 3D and 4D reference tensors, plus lengths-only masks. The
 nested loss/stats/batch-size structure smoke test passed. These helpers are
 research candidates; full patched ESPnet VITS import and forward tests remain
 open.
+
+
+## Follow-up: exact PyTorch 2.11.0 source metadata correction — 2026-12-21
+
+The release-tagged PyTorch `v2.11.0` source was inspected directly, rather than
+using current `main` metadata:
+- `pyproject.toml` declares the package license text as BSD-3-Clause.
+- `setup.py` runtime requirements are `filelock`, `typing-extensions>=4.10.0`,
+  `setuptools<82`, `sympy>=1.13.3`, `networkx>=2.5.1`, `jinja2` and
+  `fsspec>=0.8.5`.
+- `requirements.txt` additionally lists `optree>=0.13.0`; the release
+  `pyproject.toml` exposes optree as an optional extra.
+- Build-system requirements include CMake, Ninja, NumPy, Packaging, PyYAML,
+  Requests, Six and typing-extensions.
+- The source build exposes `USE_NUMPY=0`, `USE_CUDA=0` and
+  `USE_MKLDNN=0` switches, among others. This makes a reduced CPU build worth
+  evaluating if the binary-wheel closure fails the policy.
+
+Important correction: a newer PyTorch `main` branch declares a composite SPDX
+license expression that is not the release-tagged v2.11.0 metadata. Do not
+apply that newer metadata to 2.11.0. Conversely, the BSD-3-Clause package
+metadata alone is not a complete binary SBOM: bundled native libraries,
+compiler runtimes and the exact CPU/CUDA wheel contents still need inspection.
+No PyTorch 2.11 package was installed and no build was started.
