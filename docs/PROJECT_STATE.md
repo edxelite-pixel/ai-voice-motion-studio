@@ -509,3 +509,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Found the pinned v2.16.0 configure-only route: `python tools/build_libtorch.py --rerun-cmake --cmake-only`. This is separate from the removed setup.py `CMAKE_ONLY` environment switch; it configures CMake and exits before compilation.
 - Next bounded experiment: run that command in CI with the exact patched source, complete submodules and minimal CPU-only settings. No CMake configure/compile has yet run; no PyTorch install, VITS runtime/training or benchmark. No Android source change; latest verified Android app build remains #100.
 - Details: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`; checker: `research/torch_source_build/verify_scalar_build_contract.py`.
+
+
+### PyTorch scalar-x86 configure-only milestone (2026-12-21)
+
+- Positive result: GitHub Actions run #7 (`50721884321`) completed successfully on Ubuntu 24.04 for the exact PyTorch v2.16.0 source commit `27e20e8715c941909a0fabc8d9efb408936a04b1`, including all submodules. The guarded Linux x86_64 scalar-only SLEEF patch applied, and `python tools/build_libtorch.py --rerun-cmake --cmake-only` generated a valid CMake build tree.
+- This is a configure result only: no PyTorch C++ target was compiled, no wheel/package was produced, and no Torch import, autograd or VITS forward/backward test was run. It does not clear the SLEEF licence or the complete native dependency closure.
+- Next bounded validation: compile only the foundational `c10` target, inspect the resulting `libc10.so` dynamic dependencies for direct SLEEF/OpenMP links, and retain CMake/build evidence as a CI artifact. The new run is #8 (`50725662647`) and is currently in progress; its result is not yet known.
+- No Android app code changed and no APK was built. The previously verified Android baseline remains build #100.
