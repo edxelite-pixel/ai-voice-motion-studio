@@ -10,12 +10,16 @@ int main() {
   loss.backward();
 
   auto actual = input.grad();
-  auto expected = at::tensor({2.0, 4.0, 6.0}, actual.options());
-  if (!actual.defined() || !actual.allclose(expected, 1e-10, 1e-10)) {
+  if (!actual.defined()) {
+    std::cerr << "FAIL: autograd did not produce an input gradient\n";
+    return 1;
+  }
+
+  auto expected = at::tensor({2.0, 4.0, 6.0}, options.requires_grad(false));
+  if (!actual.allclose(expected, 1e-10, 1e-10)) {
     std::cerr << "FAIL: tensor autograd gradient mismatch\n";
-    if (actual.defined()) {
-      std::cerr << actual << "\n";
-    }
+    std::cerr << "actual: " << actual << "\n";
+    std::cerr << "expected: " << expected << "\n";
     return 1;
   }
 
