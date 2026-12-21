@@ -206,3 +206,41 @@ needed.
    helpers; record all direct NumPy/Numba/SciPy/SoundFile/librosa imports.
 5. Do not install dependencies, train, or change Android code until the
    source closure and exact binary-wheel/native-library licence review pass.
+
+
+## Follow-up: VITS core import closure refinement and mask parity — 2026-12-21
+
+### Exact pinned files inspected
+Additional source files fetched from ESPnet release-attested commit `15aec4e0a7f64609f16198e93c31345346e4c06c`:
+- VITS: `generator.py`, `flow.py`, `duration_predictor.py`, `posterior_encoder.py`, `residual_coupling.py`, `loss.py`, `transform.py`, `monotonic_align/__init__.py`.
+- HiFi-GAN: `hifigan.py`, `residual_block.py`, `loss.py`, `__init__.py`.
+- WaveNet: `wavenet.py`, `residual_block.py`, `__init__.py`.
+- Helpers/base classes: `gan_tts/utils/get_random_segments.py`, `gan_tts/utils/__init__.py`, `gan_tts/abs_gan_tts.py`, `tts/abs_tts.py`, `torch_utils/initialize.py`, `torch_utils/device_funcs.py`.
+
+### Refined dependency findings
+- VITS generator, flow, duration predictor, posterior encoder, residual coupling, WaveNet blocks, HiFi-GAN residual blocks and random-segment helpers are Torch-only at their direct import level.
+- `gan_tts/utils/get_random_segments.py` imports only Torch; it does not pull in dataset or audio-I/O packages.
+- HiFi-GAN `hifigan.py` imports NumPy at module scope, but the inspected use is only `np.prod(upsample_scales)`; candidate replacement is `math.prod`.
+- VITS `generator.py` likewise uses NumPy only for `np.prod(decoder_upsample_scales)`; candidate replacement is `math.prod`.
+- VITS `transform.py` has a scalar NumPy softplus-inverse expression; candidate is stable `math.log(math.expm1(x))`, pending numeric edge-case parity tests.
+- VITS monotonic alignment is the main remaining model-core NumPy/Numba dependency: it converts tensors to NumPy arrays and calls Numba dynamic programming. The previously tested pure-Python/Torch replacement remains a candidate; it has not been integrated into a VITS run.
+- `torch_utils/device_funcs.py` imports NumPy at module scope for ndarray conversion branches. A narrow first-party training loop can avoid these generic conversion/gather helpers and pass Torch tensors directly.
+- Broad legacy `nets_utils.py` imports NumPy at module scope. Selected VITS call sites need `make_pad_mask`, `make_non_pad_mask`, and Conformer `get_activation`. Replacing those selected helpers locally can avoid importing the broad module while preserving legacy Conformer blocks; do not remove the import until all call sites are covered by tests.
+- `AbsGANTTS` -> `AbsTTS` and random-segment helpers inspected add only Python standard library and Torch imports.
+- HiFi-GAN mel loss remains an active path through LogMelFbank/LogMel, so the librosa replacement is still required.
+
+These are direct-source findings, not a complete runtime import trace. The exact selected Conformer dependencies and full VITS construction path still need a clean isolated import test once binary licence gates are resolved.
+
+### Torch mask helper parity test
+The exact pinned `nets_utils.py` traceable implementation was compared with a candidate first-party Torch-only helper for:
+- lengths only;
+- 2D reference tensor;
+- 3D reference tensor with last-axis lengths;
+- 3D reference tensor with `length_dim=1`;
+- 3D reference tensor with `length_dim=2`;
+- zero lengths, full lengths and padded rows.
+
+Across 720 generated shape/length combinations, padding and non-padding masks were exactly equal in values and shape. Tests used the existing local PyTorch 2.10 CPU environment and did not install packages. This does not yet establish Torch 2.11, accelerator, tracing/ONNX or full Conformer compatibility.
+
+### Current conclusion
+The VITS neural core looks more amenable to a narrowly maintained Torch-only fork than the earlier broad dependency map suggested. The largest remaining core blocker is monotonic alignment; the largest active loss-path blocker is librosa, for which TorchAudio matrix parity evidence is already strong. Exact PyTorch/TorchAudio wheel and native-library licence review remains an independent unresolved gate. No dependencies were installed, no model was trained, no Android code changed, and no APK build was triggered.
