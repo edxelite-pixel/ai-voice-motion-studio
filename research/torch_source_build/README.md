@@ -38,9 +38,19 @@ export BUILD_TEST=0
 ```
 
 These flags are an initial experiment, not a complete reproducible build recipe.
-The source build has not yet been run. The patch is not upstream-supported and
-must not be used for Windows, ARM, POWER, vectorized builds, or LLVM-enabled
-builds. Scalar-only CPU performance may be too low for practical VITS training.
+
+For a configure-only test with the pinned source, install the Python/CMake build
+prerequisites and run this from the PyTorch source root:
+
+```bash
+python tools/build_libtorch.py --rerun-cmake --cmake-only
+```
+
+In v2.16.0 this script configures CMake and exits before compilation. This is
+different from the old setup.py `CMAKE_ONLY` environment switch, which was
+removed. The patch is not upstream-supported and must not be used for Windows,
+ARM, POWER, vectorized builds, or LLVM-enabled builds. Scalar-only CPU
+performance may be too low for practical VITS training.
 
 ## Validation gate
 
