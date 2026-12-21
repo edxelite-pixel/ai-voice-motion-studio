@@ -398,3 +398,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - VITS also imports broad `device_funcs.py` only for `force_gatherable` at two return sites. A narrow Torch/Python-only recursive helper can cover the selected loss/stats/batch-size structure without its module-level NumPy import; nested-structure smoke test passed.
 - These are candidate clean-room patches, not yet integrated. Detailed evidence in `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
 - Updated Cython alignment workflow run `50708691219` completed successfully on Windows and Ubuntu, Python 3.13, including the updated empty-dimension guard.
+
+
+### Torch-only mel and selected Conformer closure — 2026-12-21
+
+- Added `research/vits_alignment/vits_alignment/mel_filterbank.py`: independent Slaney/HTK filterbank implementation using only Python math + PyTorch; no librosa or torchaudio imports.
+- Matrix matched TorchAudio bit-for-bit across six configurations and librosa within 6.89e-8–1.25e-7. Full waveform parity was previously measured using the exact same TorchAudio matrix; direct end-to-end run through the committed function remains pending.
+- Audited exact pinned legacy Conformer helper closure. Selected transformer/Conformer/VGG2L/frontend modules are Torch-only at direct import level; the only broad `nets_utils` helper needed in the selected path is activation mapping, alongside mask helpers.
+- Added `research/vits_alignment/vits_alignment/torch_compat.py` for masks, Swish/activation mapping and `force_gatherable`, avoiding the broad NumPy-importing helper modules. Local mask parity covered 144 shape/dimension combinations.
+- Details: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- No Android code changed.
