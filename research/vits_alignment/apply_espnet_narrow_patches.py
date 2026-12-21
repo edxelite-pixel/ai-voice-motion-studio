@@ -76,6 +76,13 @@ PATCHES = {
             "math.log(math.expm1(1 - min_derivative))",
         ),
     ],
+    "espnet2/legacy/nets/pytorch_backend/transformer/attention.py": [
+        ("import sys\\n", ""),
+        (
+            "try:\\n    from flash_attn import flash_attn_func, flash_attn_varlen_func\\n    from flash_attn.bert_padding import pad_input, unpad_input\\nexcept Exception as e:\\n    print(\\n        f\\"Failed to import Flash Attention, using ESPnet default: {e}\\", file=sys.stderr\\n    )",
+            "flash_attn_func = None\\nflash_attn_varlen_func = None\\npad_input = None\\nunpad_input = None",
+        ),
+    ],
 }
 
 
