@@ -18,7 +18,7 @@ class ImportClosureAuditTest(unittest.TestCase):
             root = Path(temp)
             self._write(root, "espnet2/__init__.py", "")
             self._write(root, "espnet2/tts/__init__.py", "from .model import Model\n")
-            self._write(root, "espnet2/tts/model.py", "from ..layers import helper\nimport torch\n")
+            self._write(root, "espnet2/tts/model.py", "from espnet2.layers import helper\nimport torch\n")
             self._write(root, "espnet2/layers.py", "helper = object()\n")
 
             report = audit(root, ["espnet2.tts"])
