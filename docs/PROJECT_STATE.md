@@ -410,3 +410,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - No Android code changed.
 
 - Latest research CI run `50709070366` passed on Ubuntu and Windows, Python 3.13 after adding the Torch-only mel filterbank and compatibility helper modules. The CI job compiles and tests the Cython alignment extension; the Torch-dependent helper parity script remains a local manual test because the PyTorch 2.11 binary licence gate is not yet cleared.
+
+
+### PyTorch 2.11 release-tag metadata check — 2026-12-21
+
+- Inspected exact PyTorch v2.11.0 source tag. Package metadata declares BSD-3-Clause; runtime deps are filelock, typing-extensions, setuptools<82, sympy, networkx, jinja2 and fsspec. Build dependencies are broader.
+- Source exposes reduced-build switches including USE_NUMPY=0, USE_CUDA=0 and USE_MKLDNN=0. A minimal CPU build is a possible fallback if the wheel/native SBOM cannot meet policy.
+- Do not confuse current PyTorch main-branch composite SPDX metadata with the release-tagged v2.11.0 metadata. Exact binary wheel SBOM remains open; no install/build attempted.
+- Latest cross-platform research CI run `50709199761` passed on Windows and Ubuntu, including Cython compile, Torch helper Python syntax checks and alignment tests.
