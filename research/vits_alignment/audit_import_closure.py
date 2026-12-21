@@ -34,12 +34,16 @@ def module_path(root: Path, module: str) -> Path | None:
     return None
 
 
-def absolute_from_import(current: str, level: int, module: str | None) -> str:
+def absolute_from_import(
+    current: str,
+    current_is_package: bool,
+    level: int,
+    module: str | None,
+) -> str:
     package_parts = current.split(".")
-    if module is None:
-        base_parts = package_parts[:-1]
-    else:
-        base_parts = package_parts[:-1]
+    if not current_is_package:
+        package_parts = package_parts[:-1]
+    base_parts = package_parts
     climb = max(level - 1, 0)
     if climb:
         base_parts = base_parts[: max(0, len(base_parts) - climb)]
@@ -50,12 +54,15 @@ def absolute_from_import(current: str, level: int, module: str | None) -> str:
 
 def imports_in(path: Path, module_name: str) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    current_is_package = path.name == "__init__.py"
     found = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
-            base = absolute_from_import(module_name, node.level, node.module)
+            base = absolute_from_import(
+                module_name, current_is_package, node.level, node.module
+            )
             if base:
                 found.append(base)
             for alias in node.names:
