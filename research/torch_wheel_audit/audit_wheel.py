@@ -64,19 +64,29 @@ def verify_record(archive: zipfile.ZipFile, record_name: str) -> dict:
 
 
 def parse_bundled_licenses(text: str) -> list[dict]:
-    matches = list(re.finditer(
-        r"(?m)^Name: ([^\n]+)\nLicense: ([^\n]+)\nFiles: (.*?)(?=\n\nName: |\Z)",
-        text,
-        re.S,
-    ))
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    blocks = re.split(r"(?m)^Name: ", normalized)
     records = []
-    for match in matches:
-        name, license_name, remainder = match.groups()
+    for block in blocks[1:]:
+        lines = block.splitlines()
+        if not lines:
+            continue
+        name = lines[0].strip()
+        license_line = next(
+            (line[len("License: "):].strip() for line in lines if line.startswith("License: ")),
+            "",
+        )
+        files_line = next(
+            (line[len("Files: "):].strip() for line in lines if line.startswith("Files: ")),
+            "",
+        )
+        if not license_line:
+            continue
         records.append({
-            "name": name.strip(),
-            "license": license_name.strip(),
-            "files": [part.strip() for part in re.split(r",\s*\n?\s*", remainder) if part.strip()],
-            "allowlist_match": license_name.strip() in ALLOWED,
+            "name": name,
+            "license": license_line,
+            "files": [files_line] if files_line else [],
+            "allowlist_match": license_line in ALLOWED,
         })
     return records
 
