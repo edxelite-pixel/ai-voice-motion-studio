@@ -369,3 +369,14 @@ The installed Android TTS provider and its voices are third-party components gov
 - No Android code changed; no APK build triggered.
 
 - Follow-up math parity: pinned VITS transform's scalar `np.log(np.exp(x)-1)` constant matched `math.log(math.expm1(x))` within 2.22e-16 across seven tested values (existing local Python, no install). Still requires integration and flow tests.
+
+
+### NumPy/Numba-free VITS alignment candidate — 2026-12-21
+
+- New preferred candidate: independently written Cython CPU kernel using raw contiguous Torch tensor pointers; no NumPy C API, NumPy headers or Numba/llvmlite in its runtime path.
+- Built with Cython 3.2.4 + setuptools on existing Python 3.13.5/Linux environment; extension smoke-tested with NumPy imports blocked.
+- Exact output match against upstream Numba recurrence on 900 randomized batched cases (float16/32/64, tie-rich values and extreme negative scores); zero-length padded batch returns zeros.
+- CPU microbenchmarks for one batch: 200x40 0.039ms; 500x100 0.123ms; 1000x150 0.457ms; 1500x200 0.514ms. Similar to Numba reference in this local environment; pure Python was far slower.
+- Cython official project license is Apache-2.0. Candidate is not yet integrated; Windows/MSVC, exact PyTorch 2.11, build-SBOM, multi-batch stress and pointer validation remain open.
+- Detailed results: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- No training, Android code change or APK build.
