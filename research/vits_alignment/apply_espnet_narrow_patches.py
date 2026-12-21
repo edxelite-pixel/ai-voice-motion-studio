@@ -77,7 +77,7 @@ PATCHES = {
         ),
     ],
     "espnet2/legacy/nets/pytorch_backend/transformer/attention.py": [
-        ("import sys\n", ""),
+        ("import logging\nimport math\nimport sys\n\nimport torch", "import logging\nimport math\n\nimport torch"),
         (
             """try:
     from flash_attn import flash_attn_func, flash_attn_varlen_func
