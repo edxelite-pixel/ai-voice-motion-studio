@@ -329,6 +329,24 @@ def main() -> None:
                 )
                 if license_text.lower().find(term.lower()) >= 0
             },
+            "license_notice_keyword_entry_contexts": {
+                term: {
+                    "preceding_name": (
+                        license_text[:license_text.lower().find(term.lower())]
+                        .rsplit("Name: ", 1)[-1].splitlines()[0].strip()
+                        if "Name: " in license_text[:license_text.lower().find(term.lower())]
+                        else None
+                    ),
+                    "preceding_license": (
+                        license_text[:license_text.lower().find(term.lower())]
+                        .rsplit("License: ", 1)[-1].splitlines()[0].strip()
+                        if "License: " in license_text[:license_text.lower().find(term.lower())]
+                        else None
+                    ),
+                }
+                for term in ("GNU GENERAL PUBLIC LICENSE", "Intel", "Boost Software License")
+                if license_text.lower().find(term.lower()) >= 0
+            },
             "bundled_license_entries": bundled,
             "bundled_licenses_outside_allowlist": [
                 item for item in bundled if not item["allowlist_match"]
