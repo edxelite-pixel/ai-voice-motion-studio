@@ -160,6 +160,5 @@ jobs:
             c10-dynamic-section.txt
             torch-cpu-dynamic-section.txt
             tensor-autograd-smoke.log
-            ../research/torch_source_build/tests/tensor_autograd_smoke.cpp
             available-build-targets.txt
           if-no-files-found: error
