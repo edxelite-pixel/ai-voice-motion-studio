@@ -426,3 +426,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Updated `research/vits_alignment/vits_alignment/torch_compat.py` for `make_pad_mask` edge semantics (explicit maxlen, dimension-zero rejection and reference-batch validation) and added local Torch regression cases. These optional Torch tests have not yet been run; the existing cross-platform CI only syntax-checks this module.
 - PyTorch 2.11 default Linux PyPI wheels use CUDA 13.0; official CPU-only wheels are available. CUDA/cuDNN are under NVIDIA SDK agreements and are outside the project's MIT/Apache/BSD-only policy. Do not use CUDA wheels. The CPU wheel remains unapproved until its exact artifact and bundled native-library SBOM are audited. See `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
 - No dependencies installed, no training environment created, no model training, no Android code change and no APK build.
+
+
+### VITS mel frontend follow-up (2026-12-21)
+
+- Added a first-party Torch-only `LogMelFbank` prototype at `research/vits_alignment/vits_alignment/vits_mel.py`. It is intended to replace the single `LogMelFbank` import in the pinned ESPnet HiFi-GAN loss module, allowing the rest of its loss functions to remain unchanged while removing `librosa`, `torch_complex`, `torchaudio` and broad ESPnet STFT/mask imports from this mel path.
+- Local Python 3.13.5 / Torch 2.10 CPU parity prototype across four Slaney/HTK audio configurations: feature lengths exact; max log-mel feature difference 1.76e-6 to 5.30e-6; max input-gradient difference 7.23e-11 to 1.13e-10. Manual regression test added but not yet run from the committed repository checkout. This is frontend parity only, not a VITS model/training result.
+- CPU-only PyTorch 2.11 wheels are published for Python 3.13 on Windows x64 and Linux x86_64; the exact wheel contents and native SBOM are still unaudited. CUDA 13/cuDNN wheels remain outside the strict MIT/Apache/BSD policy. No package install or environment creation.
+- Research CI now syntax-checks the new frontend; run #12 is pending at this checkpoint. No Android code or APK changes.
