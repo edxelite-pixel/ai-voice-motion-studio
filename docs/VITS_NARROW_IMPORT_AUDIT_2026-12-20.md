@@ -558,3 +558,18 @@ Official wheel index: https://download.pytorch.org/whl/torch/
 - Research workflow run #12 (`50710209784`) passed on Ubuntu and Windows after adding the Torch-only log-mel frontend.
 - Research workflow run #13 (`50710309337`) passed on Ubuntu and Windows after adding syntax checks for both optional parity test files.
 - These CI runs compile the Cython extension, run the alignment-kernel unit tests and syntax-check the Torch modules/manual tests. They do not import PyTorch/librosa or execute the optional numerical parity tests.
+
+
+## Follow-up: reproducible ESPnet narrow-import patch set — 2026-12-21
+
+Added `research/vits_alignment/apply_espnet_narrow_patches.py`. It targets only ESPnet commit `15aec4e0a7f64609f16198e93c31345346e4c06c`, refuses any other checkout, validates every expected source snippet exactly once before writing any file, and defaults to a dry-run. With `--apply`, it changes eight pinned files:
+
+- HiFi-GAN loss: use the first-party Torch-only `vits_mel.LogMelFbank`.
+- VITS TextEncoder, PosteriorEncoder and Generator: use the narrow `torch_compat.make_non_pad_mask`.
+- VITS model: use `torch_compat.force_gatherable`.
+- Legacy Conformer encoder: use `torch_compat.get_activation`.
+- VITS Generator: replace its only NumPy use (`np.prod`) with `math.prod`, and route delayed monotonic alignment to the Cython-backed `vits_alignment.maximum_path`.
+- HiFi-GAN generator: replace its only NumPy use (`np.prod`) with `math.prod`.
+- VITS spline transform: replace its scalar NumPy logarithm with `math.log(math.expm1(...))`.
+
+The selected import audit also checked VGG2L and the VITS WaveNet/flow/duration modules: their inspected direct imports are Torch/Python-only. This is still a narrow source patch proposal, not proof that every transitive import has been eliminated. The script and its synthetic source-replacement tests were added to the cross-platform research CI; the current workflow run is pending at this checkpoint. No ESPnet checkout has been patched, no packages installed, and no model trained.
