@@ -466,3 +466,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - fmt is pinned to an MIT licence with an optional additional exception; retain the MIT notice and keep the exception flagged for explicit policy review.
 - Detailed source-build feasibility and exact pins: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`. The wheel artifact audit remains in `docs/PYTORCH_CPU_WHEEL_AUDIT_2026-12-21.md`.
 - No PyTorch package was installed, no training was run, and Android app code was not changed. Latest verified Android build remains #100.
+
+
+### Upstream scalar-only CPU build option discovered (2026-12-21)
+
+- Positive finding: current PyTorch development branch documents `USE_CPU_VECTORIZATION=0`, which disables AVX2/AVX512/VSX/ZVECTOR/SVE variants and builds scalar DEFAULT kernels. Upstream's minimal CPU build example includes it.
+- Version caution: this setting was not present in the pinned v2.11.0 source snapshot, so it must not be assumed available there.
+- SLEEF is still linked by current desktop ATen CMake even with vectorization disabled; a narrow conditional CMake patch and full binary/import audit are still required.
+- Upstream says scalar-only builds are for correctness/dispatch work, not CPU benchmarking. Training speed is therefore a major open risk.
+- Details: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`.
+- No app changes, no package install, no training run, and no APK build.
