@@ -317,6 +317,18 @@ def main() -> None:
                 "boost_software_license": "Boost Software License" in license_text,
                 "sleef": "SLEEF" in license_text,
             },
+            "license_notice_keyword_contexts": {
+                term: (
+                    license_text[max(0, license_text.lower().find(term.lower()) - 120):
+                                 license_text.lower().find(term.lower()) + len(term) + 220]
+                    .replace("\\r", " ").replace("\\n", " ")
+                )
+                for term in (
+                    "GPL", "GNU General Public License", "Intel",
+                    "Boost Software License", "SLEEF", "OpenMP",
+                )
+                if license_text.lower().find(term.lower()) >= 0
+            },
             "bundled_license_entries": bundled,
             "bundled_licenses_outside_allowlist": [
                 item for item in bundled if not item["allowlist_match"]
