@@ -117,3 +117,41 @@ Exact upstream snapshot:
 - Main HEAD commit: https://github.com/pytorch/pytorch/commit/3c4f896e98b3c297f15b6ec1eefeaac05044b8fe
 - Its `CONTRIBUTING.md` recommends `USE_CPU_VECTORIZATION=0` in a minimal CPU build and explicitly warns that scalar-only kernels are not for CPU benchmarking.
 - This makes the finding reproducible against a pinned source commit rather than an unpinned moving branch.
+
+## Stable-release confirmation and x86_64 scalar-build audit (2026-12-21)
+
+A check against the released PyTorch v2.16.0 tag (GA 2026-12-17) confirms that the scalar-only option is no longer limited to the moving development branch:
+
+- cmake/Codegen.cmake in v2.16.0 gates AVX512, AVX2, VSX, ZVECTOR and SVE capability variants on USE_CPU_VECTORIZATION not being "0".
+- The v2.16.0 contributor documentation describes USE_CPU_VECTORIZATION=0 as building only scalar DEFAULT CPU kernels, and warns that this is suitable for correctness/dispatch work, not CPU benchmarking.
+- The option was added after v2.13 and is present in stable v2.14 and v2.16. Do not apply it to v2.11.
+
+Exact release references:
+- v2.16.0 release announcement: https://dev-discuss.pytorch.org/t/pytorch-2-16-0-general-availability/3689
+- v2.16.0 cmake/Codegen.cmake: https://github.com/pytorch/pytorch/blob/v2.16.0/cmake/Codegen.cmake
+- v2.16.0 aten/src/ATen/CMakeLists.txt: https://github.com/pytorch/pytorch/blob/v2.16.0/aten/src/ATen/CMakeLists.txt
+- v2.16.0 .gitmodules: https://github.com/pytorch/pytorch/blob/v2.16.0/.gitmodules
+
+### What this improves
+
+For a Linux x86_64 research build, USE_CPU_VECTORIZATION=0 is a supported way to avoid generating the AVX2/AVX512 ATen dispatch variants that contain the normal SLEEF header/function references. In the inspected source:
+- ATen AVX2/AVX512 vector headers gate SLEEF includes and calls on CPU_CAPABILITY_AVX2 / CPU_CAPABILITY_AVX512.
+- The generic x86 DEFAULT capability does not set either macro through the vector-capability generation path when the option is zero.
+- The pinned SLEEF submodule in v2.16.0 is still exactly 5a1d179df9cf652951b59010a2d2075372d67f68, whose licence is BSL-1.0. This remains outside the project's strict MIT/Apache-2.0/BSD allowlist.
+
+### Remaining SLEEF consumers and the narrow experiment
+
+The option does not remove SLEEF from the build by itself:
+1. v2.16.0 aten/src/ATen/CMakeLists.txt still builds or imports SLEEF and unconditionally appends sleef to ATen_CPU_DEPENDENCY_LIBS.
+2. torch/csrc/jit/tensorexpr/intrinsic_symbols.cpp has x86 SLEEF symbol declarations under TORCH_ENABLE_LLVM. For a first eager-mode training experiment, explicitly disable optional LLVM support (USE_LLVM=0); do not assume the JIT/LLVM path is SLEEF-free.
+3. SLEEF references in the x86 AVX2/AVX512 header-only vector code are capability-guarded. A static source search is not a substitute for checking the actual compile commands and final binary.
+4. ARM SVE/NEON and POWER VSX sources have their own SLEEF consumers; this proposed first experiment is x86_64-only and must not be generalized to those targets.
+
+**Next experiment (not yet executed):**
+- Pin PyTorch v2.16.0 and its exact submodules.
+- Configure a Linux x86_64 CPU-only build with USE_CPU_VECTORIZATION=0, USE_OPENMP=0, USE_LLVM=0, and tests/optional acceleration backends disabled.
+- Apply a narrowly scoped CMake patch: only skip SLEEF setup/link when the build is Linux x86_64, CPU vectorization is disabled, and LLVM is disabled. Keep the normal SLEEF path for all other configurations.
+- Inspect generated capability lists, compile commands, undefined symbols, ELF dependencies, and wheel notices. Then run import, tensor math, autograd, patched ESPnet VITS forward/backward smoke tests and measure training throughput.
+- If the generic build still references SLEEF, stop and do not broaden the patch without identifying the exact consumer.
+
+This is a materially better, testable route than the old v2.11 experiment, but it is not a cleared licence chain or a successful build. No PyTorch package has been installed, no source build or training has been run, and no Android code has changed.
