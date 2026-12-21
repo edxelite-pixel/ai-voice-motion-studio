@@ -149,8 +149,8 @@ def main() -> None:
 
         license_candidates = [
             name for name in names
-            if name.lower().endswith("/license.txt")
-            and ".dist-info/" in name
+            if ".dist-info/" in name
+            and Path(name).name.lower() in {"license", "license.txt", "copying", "copying.txt"}
         ]
         bundled = []
         license_text = ""
