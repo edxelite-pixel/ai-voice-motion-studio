@@ -408,3 +408,5 @@ The installed Android TTS provider and its voices are third-party components gov
 - Added `research/vits_alignment/vits_alignment/torch_compat.py` for masks, Swish/activation mapping and `force_gatherable`, avoiding the broad NumPy-importing helper modules. Local mask parity covered 144 shape/dimension combinations.
 - Details: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
 - No Android code changed.
+
+- Latest research CI run `50709070366` passed on Ubuntu and Windows, Python 3.13 after adding the Torch-only mel filterbank and compatibility helper modules. The CI job compiles and tests the Cython alignment extension; the Torch-dependent helper parity script remains a local manual test because the PyTorch 2.11 binary licence gate is not yet cleared.
