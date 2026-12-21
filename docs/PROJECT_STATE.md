@@ -338,3 +338,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Important correction: the earlier section describing FileLock 3.18.0 as a blanket blocker is superseded by the later FileLock 4.0.9 MIT candidate assessment. Candidate only; exact artifact/hash and regression verification remain open. The Python 3.13 stdlib shim remains a candidate, not approved.
 - Current upstream source structure was used for this architectural map; exact ESPnet release commit `15aec4e0a7f64609f16198e93c31345346e4c06c` verification remains mandatory before patching.
 - No packages installed, environment created, model trained/exported, Android code changed, or APK build triggered.
+
+
+### VITS import-path refinement — 2026-12-21
+
+- Public upstream source inspection refined the mel-loss dependency: `VITS -> HiFiGAN MelSpectrogramLoss -> LogMelFbank -> LogMel -> librosa.filters.mel`; the LogMel module also imports legacy `make_pad_mask`. This is a narrow candidate for a TorchAudio Slaney/HTK-compatible matrix plus a local Torch mask helper, pending exact numerical/gradient tests.
+- Corrected the text encoder map: VITS directly imports the legacy Conformer `Encoder` and `make_non_pad_mask`, not the newer ASR `ConformerEncoder`. The legacy Encoder eagerly imports `VGG2L` although VITS config uses `input_layer=None`, and also uses legacy `nets_utils.get_activation`; attention/positional/convolution helpers remain to trace.
+- This source inspection was against current public upstream pages, not yet a verified exact import trace at ESPnet release pin `15aec4e0a7f64609f16198e93c31345346e4c06c`. Pin verification remains mandatory.
+- No package install, environment, training, Android change or APK build.
