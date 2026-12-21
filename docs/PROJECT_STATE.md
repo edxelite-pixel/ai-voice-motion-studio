@@ -518,3 +518,10 @@ The installed Android TTS provider and its voices are third-party components gov
 - Follow-up run #8 (`50725662647`) passed: native C10 target compiled and linked `libc10.so`; `readelf -d` found no direct SLEEF or `libgomp` dependency. CI artifact `pytorch-scalar-c10-audit` (ID `17405789133`) preserves the CMake cache, Ninja graph and dynamic-section report.
 - Next bounded validation: audit the generated Ninja graph and compile ATen CPU libraries under the same scalar-only settings, then inspect resulting archives/shared libraries for SLEEF symbols. C10 success does not yet prove ATen/full PyTorch closure or VITS functionality.
 - No Android app code changed and no APK was built. The previously verified Android baseline remains build #100.
+
+### PyTorch scalar-x86 native CPU target attempt (2026-12-21)
+
+- Workflow run #9 (`50729054966`) completed with patch-validation PASS and configure-only job failure at the native CPU library step. CMake configure, C10 compilation/link, and generated Ninja graph SLEEF audit all passed.
+- The failure was a workflow target-name mismatch: `cmake --build build --target ATen` returned `unknown target 'ATen'`. It was not a compiler or source-code failure. No ATen/torch_cpu library was built and no SLEEF binary-symbol audit was produced.
+- The workflow definition has since been corrected to enumerate targets and build `torch_cpu`, then inspect `libtorch_cpu.so` for unresolved SLEEF symbols and direct SLEEF/libgomp dependencies. This corrected workflow still needs a fresh run; do not treat it as passed yet.
+- No PyTorch package install, Torch runtime/autograd or VITS forward/backward test, training benchmark, Android code change, or APK build. Latest verified Android baseline remains build #100.
