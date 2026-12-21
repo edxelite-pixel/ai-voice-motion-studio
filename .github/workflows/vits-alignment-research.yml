@@ -4,7 +4,9 @@ on:
   push:
     paths:
       - "research/vits_alignment/**"
+      - "research/torch_wheel_audit/**"
       - ".github/workflows/vits-alignment-research.yml"
+      - ".github/workflows/torch-cpu-wheel-audit.yml"
   workflow_dispatch:
 
 permissions:
@@ -36,3 +38,31 @@ jobs:
       - name: Run kernel tests
         working-directory: research/vits_alignment
         run: python -m unittest discover -s tests -v
+
+  audit-pytorch-cpu-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test wheel auditor
+        working-directory: research/torch_wheel_audit
+        run: python -m unittest discover -s tests -v
+      - name: Syntax-check wheel auditor
+        run: python -m py_compile research/torch_wheel_audit/audit_wheel.py
+      - name: Download CPU wheel only (do not install)
+        run: |
+          python -m pip download --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu "torch==2.11.0+cpu" --dest wheelhouse
+      - name: Inspect wheel artifact
+        run: |
+          python research/torch_wheel_audit/audit_wheel.py wheelhouse/*.whl --output torch_cpu_wheel_audit.json
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytorch-2.11-cpu-wheel-audit
+          path: torch_cpu_wheel_audit.json
+          if-no-files-found: warn
