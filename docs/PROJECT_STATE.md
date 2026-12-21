@@ -499,3 +499,13 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Follow-up source check confirmed SLEEF includes/calls in the four x86 AVX2/AVX512 float/double vector headers are guarded by CPU_CAPABILITY_AVX2 / CPU_CAPABILITY_AVX512. With upstream scalar-only codegen, those variants are omitted; LLVM TensorExpr remains separately excluded. Details added to the source-build feasibility report.
+
+
+### Pinned scalar-build contract audit passed (2026-12-21)
+
+- Expanded the PyTorch v2.16.0 research workflow to verify exact source-level build contracts: generic forwarding of `USE_*` environment variables, scalar-only guards for AVX512/AVX2/VSX/ZVECTOR/SVE256, and the guarded SLEEF CMake bypass.
+- Workflow run #5 (`50721711586`) passed, including unit tests, syntax checks, exact upstream source checkout, patch application and static contract audit.
+- Confirmed `USE_LLVM=0` is forwarded to CMake by the generic `USE_*` rule; `USE_CPU_VECTORIZATION=0` is read directly by Codegen. This is source-level evidence only.
+- The legacy `CMAKE_ONLY` setup.py switch is removed in v2.16.0, so the next step is to establish a reproducible direct configure procedure before attempting a full native build.
+- Still no CMake configure/compile, PyTorch install, VITS runtime/training or benchmark. No Android source change; latest verified Android app build remains #100.
+- Details: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`; checker: `research/torch_source_build/verify_scalar_build_contract.py`.
