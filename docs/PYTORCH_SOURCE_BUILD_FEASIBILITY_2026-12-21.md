@@ -229,3 +229,16 @@ Artifact `pytorch-scalar-cpu-runtime-audit` (ID `17412207957`) preserves the CMa
 **Not yet proven:** Python `import torch`, full Python binding build, patched ESPnet VITS forward/backward, training throughput/memory, and complete dependency/licence closure. A successful native compile is not licence approval. The vendored SLEEF source remains in the checkout, though the compiled build graph and resulting `torch_cpu` binary show no SLEEF integration in this configuration.
 
 **Next bounded gate:** compile and run a small C++ ATen tensor/autograd test against the built `libtorch_cpu.so`. If that passes, investigate the smallest reproducible Python binding/runtime route needed to execute the patched ESPnet VITS model.
+
+
+## Tensor/autograd smoke-test diagnostic (2026-12-21)
+
+A later rerun, workflow run #16 (`50759938652`), confirmed that the `torch_cpu` target compiles and links successfully again. Its ELF check passed: no direct SLEEF/`libgomp` dependency and no unresolved SLEEF symbol was reported.
+
+The C++ tensor/autograd smoke-test step then exited with code 1 before printing its expected PASS line. The job log did not contain a useful application-level diagnostic, so this is **not yet evidence that autograd itself is broken**; the failure could be at process startup or within the test. The earlier workflow command also piped the executable through `tee` without `pipefail`, which could hide the executable's exit status.
+
+Follow-up diagnostic changes were committed:
+- `research/torch_source_build/tests/tensor_autograd_smoke.cpp` now prints checkpoints at main entry, tensor creation, loss computation and backward completion.
+- The workflow enables `set -o pipefail`, records `ldd` dependencies, and preserves the dependency report as an artifact.
+
+Those diagnostic commits are newer than run #16; no CI result for them is recorded here yet. The next gate is to execute that updated smoke test, identify the exact failing stage, and only then claim tensor/autograd validation. No Android app source or APK was changed.
