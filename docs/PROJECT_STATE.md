@@ -437,3 +437,6 @@ The installed Android TTS provider and its voices are third-party components gov
 
 
 - Exact PyTorch 2.11 CPU wheel index includes Python 3.13 Windows x64 and Linux x86_64 artifacts. PyTorch's v2.11 wheel build regenerates a combined licence notice from the populated third-party source tree; the checked-in source `LICENSES_BUNDLED.txt` alone is not a wheel SBOM. The actual CPU wheel has not been downloaded or approved. Next artifact audit requires generated licence bundle, RECORD, native binaries, transitive runtime requirements and locally computed SHA256.
+
+
+- Research CI verification: run #12 (`50710209784`) passed on Ubuntu + Windows for the VITS frontend syntax and Cython kernel tests; run #13 (`50710309337`) also passed on both platforms and additionally syntax-checked the optional PyTorch parity test files. These runs do **not** execute the optional Torch/librosa parity tests or build the Android APK.
