@@ -211,6 +211,11 @@ def main() -> None:
     args = parser.parse_args()
 
     wheel = args.wheel.resolve()
+    if wheel.is_dir():
+        candidates = sorted(wheel.glob("*.whl"))
+        if len(candidates) != 1:
+            raise SystemExit(f"expected exactly one wheel in {wheel}, found {len(candidates)}")
+        wheel = candidates[0]
     report = {
         "artifact": wheel.name,
         "size_bytes": wheel.stat().st_size,
