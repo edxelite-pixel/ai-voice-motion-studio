@@ -94,4 +94,27 @@ jobs:
           test -f build/CMakeCache.txt
           grep -E '^(USE_CUDA|USE_OPENMP|USE_LLVM|USE_DISTRIBUTED|BUILD_TEST):BOOL=' build/CMakeCache.txt
           grep -q 'Project research: skipping SLEEF for Linux x86_64 scalar-only build' ../pytorch-configure.log
-          echo "CMake configure succeeded; compilation was intentionally not run."
+          echo "CMake configure succeeded."
+
+      - name: Build foundational C10 target only
+        working-directory: pytorch-source
+        run: |
+          cmake --build build --target c10 --parallel 2
+          c10_lib="$(find build -type f -name 'libc10.so' -print -quit)"
+          test -n "$c10_lib"
+          readelf -d "$c10_lib" | tee ../c10-dynamic-section.txt
+          if readelf -d "$c10_lib" | grep -Eiq 'sleef|libgomp'; then
+            echo "Unexpected SLEEF or OpenMP runtime dependency in libc10"
+            exit 1
+          fi
+          echo "C10 compiled; libc10.so has no direct SLEEF/libgomp dependency."
+
+      - name: Upload configure and C10 audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytorch-scalar-c10-audit
+          path: |
+            pytorch-source/build/CMakeCache.txt
+            pytorch-source/build/build.ninja
+            c10-dynamic-section.txt
+          if-no-files-found: error
