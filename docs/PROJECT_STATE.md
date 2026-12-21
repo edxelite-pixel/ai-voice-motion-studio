@@ -476,3 +476,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Upstream says scalar-only builds are for correctness/dispatch work, not CPU benchmarking. Training speed is therefore a major open risk.
 - Details: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`.
 - No app changes, no package install, no training run, and no APK build.
+
+
+### Stable PyTorch scalar-build path confirmed (2026-12-21)
+
+- Better news: PyTorch v2.16.0 (released 2026-12-17) includes the documented USE_CPU_VECTORIZATION=0 setting; this is now confirmed in a stable release, not only current main. It omits AVX2/AVX512/VSX/ZVECTOR/SVE CPU dispatch variants and keeps DEFAULT scalar kernels. Upstream warns this mode is for correctness/dispatch, not CPU benchmarking.
+- v2.16.0 still pins SLEEF to 5a1d179df9cf652951b59010a2d2075372d67f68 (BSL-1.0), and desktop ATen CMake still links it unconditionally. So the release does not itself pass our licence gate.
+- A Linux x86_64-only experiment now looks more concrete: disable CPU vectorization and optional LLVM, then apply a narrow CMake guard to omit SLEEF only for that configuration. The LLVM TensorExpr intrinsic source has x86 SLEEF declarations under TORCH_ENABLE_LLVM; therefore USE_LLVM=0 is part of the proposed experiment.
+- Still unbuilt: must inspect generated capability lists, compile commands, symbols and ELF dependencies, then run tensor math/autograd and patched ESPnet VITS forward/backward tests and measure throughput. No PyTorch package install or training has happened.
+- Full details and exact source pins: docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md.
+- No Android code change and no APK build; latest verified app build remains #100.
