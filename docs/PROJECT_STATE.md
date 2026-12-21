@@ -346,3 +346,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Corrected the text encoder map: VITS directly imports the legacy Conformer `Encoder` and `make_non_pad_mask`, not the newer ASR `ConformerEncoder`. The legacy Encoder eagerly imports `VGG2L` although VITS config uses `input_layer=None`, and also uses legacy `nets_utils.get_activation`; attention/positional/convolution helpers remain to trace.
 - This source inspection was against current public upstream pages, not yet a verified exact import trace at ESPnet release pin `15aec4e0a7f64609f16198e93c31345346e4c06c`. Pin verification remains mandatory.
 - No package install, environment, training, Android change or APK build.
+
+
+### Exact pinned VITS source and mel parity — 2026-12-21
+
+- Successfully fetched the previously missing ESPnet VITS, HiFi-GAN loss, LogMel, STFT, text encoder and legacy Conformer source files at release-attested commit `15aec4e0a7f64609f16198e93c31345346e4c06c`. This closes source retrieval for the listed files, but is not yet a full executable import trace.
+- Confirmed exact mel-loss chain: VITS -> HiFi-GAN MelSpectrogramLoss -> LogMelFbank -> LogMel + STFT. LogMel uses librosa's default Slaney-normalized mel matrix; STFT and LogMel both import masks from broad legacy nets_utils.
+- A no-install local comparison of librosa and TorchAudio Slaney-normalized filterbanks across six configurations gave maximum matrix differences from 6.89e-8 to 1.25e-7. VITS-default logmel output max difference 2.63e-6; L1-loss difference 2.98e-8; input-gradient max difference 3.32e-9.
+- Experiment environment: existing PyTorch/TorchAudio 2.10.0+cpu, not target 2.11.0. Treat as encouraging parity evidence only, not final validation.
+- Corrected text encoder finding: VITS uses legacy Conformer Encoder; VGG2L is eagerly imported but not instantiated with VITS input_layer=None. The high-value narrow replacement is local Torch-only get_activation/make_non_pad_mask/make_pad_mask helpers to avoid broad nets_utils/NumPy import, preserving legacy Conformer math.
+- No packages installed, no environment created, no training, no Android code changes, no APK build.
