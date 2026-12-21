@@ -102,18 +102,21 @@ def audit(root: Path, starts: list[str]) -> dict:
         visited[module] = str(path.relative_to(root))
         for imported in imports_in(path, module):
             top = imported.split(".", 1)[0]
+            if module_path(root, imported):
+                queue.append(imported)
+                continue
+
+            # Imported class/function names are not submodules; follow their
+            # parent module when it is present in the source tree.
+            parent = imported.rpartition(".")[0]
+            if parent and module_path(root, parent):
+                queue.append(parent)
+                continue
+
             if top in FORBIDDEN:
                 forbidden.add(top)
             if top == "espnet2":
-                if module_path(root, imported):
-                    queue.append(imported)
-                else:
-                    # Imported class/function names are not submodules.
-                    parent = imported.rpartition(".")[0]
-                    if parent and module_path(root, parent):
-                        queue.append(parent)
-                    else:
-                        unresolved_espnet.add(imported)
+                unresolved_espnet.add(imported)
             else:
                 external_roots.add(top)
 
