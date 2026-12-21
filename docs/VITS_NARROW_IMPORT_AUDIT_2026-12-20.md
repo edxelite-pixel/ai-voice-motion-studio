@@ -248,3 +248,66 @@ The VITS neural core looks more amenable to a narrowly maintained Torch-only for
 
 ### Scalar NumPy-to-math replacement check
 The exact pinned VITS transform uses `np.log(np.exp(1 - min_derivative) - 1)` to compute a scalar constant. A no-install local comparison of that expression with `math.log(math.expm1(x))` over seven values of `x` from 0.9 through 0.9999999999 showed maximum absolute difference `2.22e-16` (double precision). This supports the scalar replacement for the tested range; it is not a full VITS flow test.
+
+
+## Follow-up: compiled NumPy/Numba-free monotonic alignment candidate — 2026-12-21
+
+### Finding
+The exact pinned ESPnet VITS source contains an optional Cython implementation at
+`espnet2/gan_tts/vits/monotonic_align/core.pyx`. Its current build script imports
+NumPy only to obtain include directories; the Cython kernel itself uses typed
+memoryviews and does not `cimport numpy`. The alternative Python module imports
+NumPy and Numba eagerly even when the Cython implementation is present, so the
+upstream package still has a NumPy/Numba import gate.
+
+### Independent Torch-pointer Cython prototype
+A separate minimal Cython kernel was prototyped from the monotonic-path recurrence.
+It accepts raw data pointers from contiguous CPU Torch tensors (float32 scores,
+int32 output and int32 length arrays), rather than NumPy arrays. The Python wrapper
+can perform the same CPU conversion/length extraction using Torch and then move
+the result back to the original device/dtype.
+
+- Built a Cython 3.2.4 extension with setuptools and the system C compiler.
+- Build used no NumPy headers or NumPy build include path.
+- The extension imports and runs with NumPy imports deliberately blocked; a
+  separate Python process imported Torch and the compiled extension, executed
+  the kernel, and passed its output-shape/path-length smoke assertions.
+- Compared against the exact upstream Numba recurrence on 900 randomized
+  batched cases across float16, float32 and float64 input tensors, including
+  tie-rich inputs and values below -1e9. Every output matched exactly.
+- A zero-length padded batch case returned an all-zero path.
+- The Cython kernel uses negative infinity (matching the Numba reference),
+  rather than the upstream Cython file's finite -1e9 sentinel.
+
+### CPU microbenchmark (local environment only)
+Python 3.13.5, PyTorch 2.10.0+cpu, one batch, warm runs, includes wrapper
+conversion/allocation. Approximate mean milliseconds per call:
+
+| Shape (T_feats x T_text) | Torch-pointer Cython | Numba reference | Pure-Python list DP |
+|---|---:|---:|---:|
+| 200 x 40 | 0.039 ms | 0.114 ms | 2.045 ms |
+| 500 x 100 | 0.123 ms | 0.202 ms | 12.185 ms |
+| 1000 x 150 | 0.457 ms | 0.389 ms | 50.283 ms |
+| 1500 x 200 | 0.514 ms | 0.563 ms | 86.727 ms |
+
+These are small CPU microbenchmarks, not full-batch training or GPU results.
+Cython and Numba were broadly comparable; pure Python was substantially slower.
+No OpenMP was enabled, so this prototype is serial across batch items.
+
+### Licensing/build assessment
+Cython is Apache-2.0 according to its official project license. Its official FAQ
+states generated C output can be used and licensed by the user. The prototype's
+kernel is independently written; it does not copy the upstream Cython file.
+The build-time Cython dependency is therefore a candidate compatible with the
+project's Apache/MIT/BSD-only policy, subject to pinning and artifact/notices
+review. Setuptools, compiler toolchain and platform-specific build outputs still
+need inclusion in the training build SBOM.
+
+### Decision
+This is now the preferred monotonic-alignment candidate over pure Python and
+over retaining Numba. It removes NumPy from the alignment kernel's runtime
+interface and avoids Numba/llvmlite. It is not integrated into ESPnet or a
+training harness yet. Next validation: Windows/MSVC and Linux build reproducibility,
+pointer-wrapper input validation, multi-batch stress, and exact Torch 2.11
+compatibility. No dependency was installed, no training was run, no Android
+code changed, and no APK build was triggered.
