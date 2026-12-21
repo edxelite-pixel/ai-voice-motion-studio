@@ -366,3 +366,48 @@ This closes the earlier gap between matrix-only and full-waveform feature
 testing for the local 2.10 environment. It still does not prove the exact
 supported PyTorch/TorchAudio 2.11.0 combination, variable-length batch padding
 parity, mixed precision training, or end-to-end VITS GAN loss behavior.
+
+
+## Follow-up: remove eager torch-complex/NumPy from the VITS STFT path — 2026-12-21
+
+### Exact import-chain finding
+The pinned `espnet2/layers/stft.py` imports `to_complex` from
+`espnet2.enh.layers.complex_utils`. That module eagerly imports
+`torch_complex.functional` and `torch_complex.tensor.ComplexTensor`.
+The package's `tensor.py` imports NumPy at module scope; the PyPI 0.4.4
+package metadata also lists NumPy and Packaging as dependencies. Thus the
+VITS STFT path can pull NumPy in through a compatibility layer even though
+the selected VITS loss path uses Torch's native complex tensors.
+
+### Narrow replacement candidate
+For the VITS-selected STFT path, `Stft.forward` returns a real/imaginary
+Torch tensor whose last dimension has size 2. `Stft.inverse` only calls
+`to_complex` before `torch.istft`. A local implementation can preserve
+the tensor path with:
+- pass through an already-native complex Torch tensor;
+- otherwise use `torch.view_as_complex(real_imag_tensor)`.
+
+The current `complex_utils.to_complex` already uses exactly
+`torch.view_as_complex` for ordinary Torch tensor input. A random waveform
+round-trip test using the pinned STFT parameters confirmed the local native
+complex path and the old tensor branch produce exactly identical inverse
+waveforms (max difference 0); reconstruction error was 7.15e-7. This does
+not preserve the legacy custom ComplexTensor object API, but the VITS STFT
+forward/inverse tensor path does not require that class.
+
+### Narrow force_gatherable replacement
+Pinned `vits.py` imports `force_gatherable` from
+`torch_utils/device_funcs.py`. That broad module imports NumPy at module
+scope, but VITS uses `force_gatherable` only at two return sites to process
+the loss, stats and batch-size tuple. A small Torch/Python-only recursive
+helper covering tensors, scalar float/int, None, dict, tuple/list/set can
+handle this selected contract without importing the broad module or its
+NumPy ndarray branch. A local nested-structure smoke test passed. Full
+forward-return parity remains to be tested when the patched VITS harness is
+assembled.
+
+### Dependency decision
+These findings support removing `torch_complex` and the broad
+`device_funcs` module from the selected VITS import closure, rather than
+adding more dependencies. They are proposed clean-room compatibility
+patches only; no upstream source has been modified or integrated yet.
