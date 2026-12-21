@@ -98,3 +98,31 @@ jobs:
           name: espnet-vits-import-closure
           path: vits_import_closure.json
           if-no-files-found: warn
+
+  audit-windows-cpu-wheel:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test wheel auditor
+        working-directory: research/torch_wheel_audit
+        run: python -m unittest discover -s tests -v
+      - name: Syntax-check wheel auditor
+        run: python -m py_compile research/torch_wheel_audit/audit_wheel.py
+      - name: Download Windows CPU wheel only (do not install)
+        run: |
+          python -m pip download --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu "torch==2.11.0+cpu" --dest wheelhouse
+      - name: Inspect wheel artifact
+        run: |
+          python research/torch_wheel_audit/audit_wheel.py wheelhouse --output torch_cpu_wheel_audit_windows.json
+      - name: Upload Windows audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytorch-2.11-cpu-wheel-audit-windows
+          path: torch_cpu_wheel_audit_windows.json
+          if-no-files-found: warn
