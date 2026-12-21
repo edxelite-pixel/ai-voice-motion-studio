@@ -149,10 +149,22 @@ jobs:
             -L build/lib -Wl,-rpath,"$PWD/build/lib" \
             -ltorch_cpu -lc10 -lopenblas -pthread -ldl \
             -o ../tensor-autograd-smoke
-          ldd ../tensor-autograd-smoke | tee ../tensor-autograd-dependencies.txt
-          ../tensor-autograd-smoke 2>&1 | tee ../tensor-autograd-smoke.log
+          set +e
+          ldd ../tensor-autograd-smoke > ../tensor-autograd-dependencies.txt 2>&1
+          ldd_status=$?
+          echo "ldd exit status: $ldd_status" | tee ../tensor-autograd-smoke.log
+          cat ../tensor-autograd-dependencies.txt | tee -a ../tensor-autograd-smoke.log
+          timeout 120s ../tensor-autograd-smoke >> ../tensor-autograd-smoke.log 2>&1
+          smoke_status=$?
+          echo "Smoke executable exit status: $smoke_status" | tee -a ../tensor-autograd-smoke.log
+          cat ../tensor-autograd-smoke.log
+          if [ "$smoke_status" -ne 0 ]; then
+            echo "Tensor/autograd executable did not complete successfully."
+            exit "$smoke_status"
+          fi
           grep -q 'PASS: scalar CPU tensor math and autograd gradient' ../tensor-autograd-smoke.log
       - name: Upload configure, C10 and CPU runtime audit evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pytorch-scalar-cpu-runtime-audit
@@ -164,4 +176,4 @@ jobs:
             tensor-autograd-smoke.log
             tensor-autograd-dependencies.txt
             available-build-targets.txt
-          if-no-files-found: error
+          if-no-files-found: warn
