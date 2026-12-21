@@ -525,3 +525,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - The failure was a workflow target-name mismatch: `cmake --build build --target ATen` returned `unknown target 'ATen'`. It was not a compiler or source-code failure. No ATen/torch_cpu library was built and no SLEEF binary-symbol audit was produced.
 - The workflow definition has since been corrected to enumerate targets and build `torch_cpu`, then inspect `libtorch_cpu.so` for unresolved SLEEF symbols and direct SLEEF/libgomp dependencies. This corrected workflow still needs a fresh run; do not treat it as passed yet.
 - No PyTorch package install, Torch runtime/autograd or VITS forward/backward test, training benchmark, Android code change, or APK build. Latest verified Android baseline remains build #100.
+
+### Full scalar PyTorch CPU runtime compiled (2026-12-21)
+
+- Positive result: workflow run #12 (`50732977840`) completed successfully on Ubuntu 24.04 for exact PyTorch v2.16.0 source commit `27e20e8715c941909a0fabc8d9efb408936a04b1`, with the guarded Linux x86_64 scalar-only patch.
+- Generated Ninja graph had no SLEEF reference. C10 and full `torch_cpu` target compiled and linked; the Ninja build completed 1,259 actions.
+- Post-build binary audit passed: `libtorch_cpu.so` had no unresolved SLEEF symbols and no direct SLEEF or `libgomp` dynamic dependency. Its direct dependencies include `libopenblas.so.0`, `libc10.so`, and standard system C/C++ libraries, which still need licence/dependency review.
+- Audit artifact: `pytorch-scalar-cpu-runtime-audit`, ID `17412207957`.
+- Next test added: compile and run a C++ ATen tensor/autograd smoke test against this runtime. The new run is pending.
+- This does not yet prove Python `import torch`, patched ESPnet VITS execution, practical training speed, complete dependency/licence closure or shipping approval. No Android code changed; latest verified Android app build remains #100.
