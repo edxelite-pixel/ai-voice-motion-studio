@@ -390,3 +390,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - This verifies cross-platform compilation and kernel tests, not full ESPnet VITS training, CUDA alignment or exact PyTorch 2.11 integration.
 - Detailed audit: `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
 - No Android code changed and no APK build was triggered.
+
+
+### Further VITS import-closure reductions — 2026-12-21
+
+- Exact pinned STFT path imports ESPnet complex utilities, which eagerly import `torch_complex`; its tensor module imports NumPy at module scope. The VITS STFT inverse tensor path can use native `torch.view_as_complex` instead. A waveform round-trip comparison was exactly identical (max output difference 0; reconstruction error 7.15e-7).
+- VITS also imports broad `device_funcs.py` only for `force_gatherable` at two return sites. A narrow Torch/Python-only recursive helper can cover the selected loss/stats/batch-size structure without its module-level NumPy import; nested-structure smoke test passed.
+- These are candidate clean-room patches, not yet integrated. Detailed evidence in `docs/VITS_NARROW_IMPORT_AUDIT_2026-12-20.md`.
+- Updated Cython alignment workflow run `50708691219` completed successfully on Windows and Ubuntu, Python 3.13, including the updated empty-dimension guard.
