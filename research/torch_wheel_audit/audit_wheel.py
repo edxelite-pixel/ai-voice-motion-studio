@@ -119,6 +119,91 @@ def inspect_elf_dependencies(archive: zipfile.ZipFile, members: list[str]) -> di
     }
 
 
+def inspect_pe_dependencies(archive: zipfile.ZipFile, members: list[str]) -> dict:
+    """Read PE import tables using only the Python standard library."""
+    import struct
+
+    binaries = [
+        name for name in members
+        if name.lower().endswith((".dll", ".pyd"))
+    ]
+    bundled_names = {Path(name).name.lower() for name in binaries}
+    results = []
+    external = set()
+
+    def c_string(data: bytes, offset: int) -> str:
+        end = data.find(b"\\0", offset)
+        if end < 0:
+            end = len(data)
+        return data[offset:end].decode("ascii", "replace")
+
+    for member in binaries:
+        data = archive.read(member)
+        imports = []
+        try:
+            if data[:2] != b"MZ":
+                raise ValueError("missing MZ signature")
+            pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
+            if data[pe_offset:pe_offset + 4] != b"PE\\0\\0":
+                raise ValueError("missing PE signature")
+            coff = pe_offset + 4
+            section_count = struct.unpack_from("<H", data, coff + 2)[0]
+            optional_size = struct.unpack_from("<H", data, coff + 16)[0]
+            optional = coff + 20
+            magic = struct.unpack_from("<H", data, optional)[0]
+            if magic == 0x10B:
+                directory_offset = optional + 96
+            elif magic == 0x20B:
+                directory_offset = optional + 112
+            else:
+                raise ValueError(f"unsupported PE optional header: {magic:#x}")
+            import_rva, import_size = struct.unpack_from(
+                "<II", data, directory_offset + 8
+            )
+            section_offset = optional + optional_size
+            sections = []
+            for index in range(section_count):
+                offset = section_offset + index * 40
+                _, virtual_size, virtual_address, raw_size, raw_pointer = (
+                    struct.unpack_from("<8sIIII", data, offset)
+                )
+                sections.append((virtual_address, max(virtual_size, raw_size), raw_pointer))
+
+            def rva_to_offset(rva: int) -> int:
+                for virtual_address, span, raw_pointer in sections:
+                    if virtual_address <= rva < virtual_address + span:
+                        return raw_pointer + (rva - virtual_address)
+                raise ValueError(f"unmapped PE RVA: {rva:#x}")
+
+            if import_rva:
+                import_offset = rva_to_offset(import_rva)
+                descriptor_count = max(1, import_size // 20 + 1)
+                for index in range(descriptor_count):
+                    descriptor = struct.unpack_from(
+                        "<IIIII", data, import_offset + index * 20
+                    )
+                    if not any(descriptor):
+                        break
+                    dll_name = c_string(data, rva_to_offset(descriptor[3]))
+                    imports.append(dll_name)
+                    if dll_name.lower() not in bundled_names:
+                        external.add(dll_name)
+        except (ValueError, IndexError, struct.error) as exc:
+            results.append({
+                "member": member,
+                "imports": imports,
+                "parse_error": str(exc),
+            })
+        else:
+            results.append({"member": member, "imports": imports})
+
+    return {
+        "available": True,
+        "binaries": results,
+        "external_import_names": sorted(external),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("wheel", type=Path)
@@ -149,8 +234,7 @@ def main() -> None:
 
         license_candidates = [
             name for name in names
-            if ".dist-info/" in name
-            and Path(name).name.lower() in {"license", "license.txt", "copying", "copying.txt"}
+            if any(token in Path(name).name.lower() for token in ("license", "copying", "copyright"))
         ]
         bundled = []
         license_text = ""
@@ -161,6 +245,7 @@ def main() -> None:
         native = [
             name for name in names
             if name.endswith(".so") or ".so." in name
+            or name.lower().endswith((".dll", ".pyd"))
         ]
         report.update({
             "metadata": {
@@ -177,8 +262,9 @@ def main() -> None:
             "bundled_licenses_outside_allowlist": [
                 item for item in bundled if not item["allowlist_match"]
             ],
-            "native_shared_objects": native,
+            "native_binaries": native,
             "elf_dependencies": inspect_elf_dependencies(archive, native),
+            "pe_dependencies": inspect_pe_dependencies(archive, native),
         })
 
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
