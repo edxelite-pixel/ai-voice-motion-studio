@@ -44,6 +44,35 @@ Files: third_party/beta
         self.assertEqual(parsed[0]["license"], "Apache-2.0 with exception")
         self.assertFalse(parsed[0]["allowlist_match"])
 
+    def test_reads_pe_import_table_from_windows_binary(self):
+        import struct
+        from audit_wheel import inspect_pe_dependencies
+
+        data = bytearray(0x260)
+        data[0:2] = b"MZ"
+        struct.pack_into("<I", data, 0x3C, 0x80)
+        data[0x80:0x84] = b"PE\0\0"
+        coff = 0x84
+        struct.pack_into("<HHIIIHH", data, coff, 0x8664, 1, 0, 0, 0, 0xF0, 0)
+        optional = coff + 20
+        struct.pack_into("<H", data, optional, 0x20B)
+        struct.pack_into("<II", data, optional + 112 + 8, 0x2000, 40)
+        section = optional + 0xF0
+        struct.pack_into("<8sIIII", data, section, b".rdata\0\0", 0x1000, 0x2000, 0x200, 0x200)
+        struct.pack_into("<IIIII", data, 0x200, 0, 0, 0, 0x2040, 0)
+        data[0x240:0x24D] = b"KERNEL32.dll\0"
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pe.whl"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("torch/lib/demo.dll", data)
+            with zipfile.ZipFile(path) as archive:
+                result = inspect_pe_dependencies(archive, ["torch/lib/demo.dll"])
+
+        self.assertEqual(result["binaries"][0]["imports"], ["KERNEL32.dll"])
+        self.assertEqual(result["external_import_names"], ["KERNEL32.dll"])
+        self.assertNotIn("parse_error", result["binaries"][0])
+
     def test_record_verification_checks_hash_and_size(self):
         payload = b"wheel payload"
         digest = base64.urlsafe_b64encode(
