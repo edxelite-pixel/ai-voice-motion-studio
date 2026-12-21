@@ -506,6 +506,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - Expanded the PyTorch v2.16.0 research workflow to verify exact source-level build contracts: generic forwarding of `USE_*` environment variables, scalar-only guards for AVX512/AVX2/VSX/ZVECTOR/SVE256, and the guarded SLEEF CMake bypass.
 - Workflow run #5 (`50721711586`) passed, including unit tests, syntax checks, exact upstream source checkout, patch application and static contract audit.
 - Confirmed `USE_LLVM=0` is forwarded to CMake by the generic `USE_*` rule; `USE_CPU_VECTORIZATION=0` is read directly by Codegen. This is source-level evidence only.
-- The legacy `CMAKE_ONLY` setup.py switch is removed in v2.16.0, so the next step is to establish a reproducible direct configure procedure before attempting a full native build.
-- Still no CMake configure/compile, PyTorch install, VITS runtime/training or benchmark. No Android source change; latest verified Android app build remains #100.
+- Found the pinned v2.16.0 configure-only route: `python tools/build_libtorch.py --rerun-cmake --cmake-only`. This is separate from the removed setup.py `CMAKE_ONLY` environment switch; it configures CMake and exits before compilation.
+- Next bounded experiment: run that command in CI with the exact patched source, complete submodules and minimal CPU-only settings. No CMake configure/compile has yet run; no PyTorch install, VITS runtime/training or benchmark. No Android source change; latest verified Android app build remains #100.
 - Details: `docs/PYTORCH_SOURCE_BUILD_FEASIBILITY_2026-12-21.md`; checker: `research/torch_source_build/verify_scalar_build_contract.py`.
