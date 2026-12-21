@@ -321,7 +321,7 @@ def main() -> None:
                 term: (
                     license_text[max(0, license_text.lower().find(term.lower()) - 120):
                                  license_text.lower().find(term.lower()) + len(term) + 220]
-                    .replace("\\r", " ").replace("\\n", " ")
+                    .replace("\r", " ").replace("\n", " ")
                 )
                 for term in (
                     "GPL", "GNU General Public License", "Intel",
