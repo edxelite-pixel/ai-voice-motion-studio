@@ -496,3 +496,6 @@ The installed Android TTS provider and its voices are third-party components gov
 - This confirms patch reproducibility, not a PyTorch build. No CMake configure, compile, binary/ELF audit, Torch install, VITS run or training benchmark has happened. SLEEF remains unapproved until those gates pass.
 - Files: research/torch_source_build/README.md, patch_scalar_x86_sleef.py, tests/test_patch_scalar_x86_sleef.py, .github/workflows/torch-source-build-patch.yml.
 - Android app code is unchanged; latest verified Android app build remains #100.
+
+
+- Follow-up source check confirmed SLEEF includes/calls in the four x86 AVX2/AVX512 float/double vector headers are guarded by CPU_CAPABILITY_AVX2 / CPU_CAPABILITY_AVX512. With upstream scalar-only codegen, those variants are omitted; LLVM TensorExpr remains separately excluded. Details added to the source-build feasibility report.
