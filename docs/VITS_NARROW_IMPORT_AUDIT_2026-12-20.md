@@ -411,3 +411,50 @@ These findings support removing `torch_complex` and the broad
 `device_funcs` module from the selected VITS import closure, rather than
 adding more dependencies. They are proposed clean-room compatibility
 patches only; no upstream source has been modified or integrated yet.
+
+
+## Follow-up: Torch-only mel matrix and selected Conformer closure — 2026-12-21
+
+### Remove Torchaudio as a training dependency too
+The TorchAudio mel-bank formula was reimplemented independently in
+`research/vits_alignment/vits_alignment/mel_filterbank.py` using only Python
+`math` and PyTorch tensor operations. The implementation supports Slaney and
+HTK mel scales with Slaney area normalization, and does not import librosa or
+torchaudio.
+
+Across the same six configurations previously tested, the new matrix was
+bit-for-bit identical to TorchAudio's matrix (max difference 0.0). Against
+librosa, max matrix differences ranged from 6.89e-8 to 1.25e-7. This means
+the earlier full-waveform STFT/logmel loss and gradient parity results transfer
+to the new matrix at the matrix level; a direct full-waveform test through the
+committed function is still a separate final check. Avoiding torchaudio removes
+another package and its binary-wheel/native-library review from the proposed
+training closure.
+
+### Exact selected legacy Conformer closure
+Additional pinned files were inspected at ESPnet commit
+`15aec4e0a7f64609f16198e93c31345346e4c06c`:
+- transformer subsampling, attention, embedding, positionwise feed-forward,
+  layer norm, repeat and multi-layer convolution;
+- legacy Conformer encoder, encoder layer and convolution;
+- transducer VGG2L;
+- ASR frontend CNN used by transformer embedding.
+
+All these selected modules have Torch/Python-only direct imports. The only
+selected legacy `nets_utils` dependency in this Conformer closure is
+`get_activation`; VITS TextEncoder additionally needs `make_non_pad_mask`,
+and STFT/LogMel need `make_pad_mask`. The Conformer also eagerly imports
+VGG2L, but VITS passes `input_layer=None`; VGG2L itself is Torch-only.
+
+### First-party helper prototype
+Added `research/vits_alignment/vits_alignment/torch_compat.py` with
+Torch/Python-only implementations for:
+- selected `make_pad_mask` / `make_non_pad_mask` call patterns;
+- Conformer activation mapping including the exact Swish formula;
+- the selected `force_gatherable` return-structure conversion.
+
+Local helper parity covered 144 generated shape/dimension combinations,
+including 2D, 3D and 4D reference tensors, plus lengths-only masks. The
+nested loss/stats/batch-size structure smoke test passed. These helpers are
+research candidates; full patched ESPnet VITS import and forward tests remain
+open.
