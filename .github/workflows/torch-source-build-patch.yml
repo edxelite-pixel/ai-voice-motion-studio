@@ -1,5 +1,5 @@
 name: PyTorch Scalar x86 SLEEF Patch Check
-# Re-run after correcting the CPU runtime target to torch_cpu.
+# Scalar-only CPU runtime and tensor/autograd smoke validation.
 
 on:
   push:
@@ -138,6 +138,18 @@ jobs:
             exit 1
           fi
           echo "PyTorch CPU runtime target compiled; no direct SLEEF/libgomp dependency or unresolved SLEEF symbol."
+      - name: Compile and run scalar tensor/autograd smoke test
+        working-directory: pytorch-source
+        run: |
+          test -f build/aten/src/ATen/Config.h
+          g++ -std=c++17 -O2 -D_GLIBCXX_USE_CXX11_ABI=1 \
+            -I torch/include -I build/aten/src -I aten/src \
+            ../research/torch_source_build/tests/tensor_autograd_smoke.cpp \
+            -L build/lib -Wl,-rpath,"$PWD/build/lib" \
+            -ltorch_cpu -lc10 -lopenblas -pthread -ldl \
+            -o ../tensor-autograd-smoke
+          ../tensor-autograd-smoke 2>&1 | tee ../tensor-autograd-smoke.log
+          grep -q 'PASS: scalar CPU tensor math and autograd gradient' ../tensor-autograd-smoke.log
       - name: Upload configure, C10 and CPU runtime audit evidence
         uses: actions/upload-artifact@v4
         with:
@@ -147,5 +159,7 @@ jobs:
             pytorch-source/build/build.ninja
             c10-dynamic-section.txt
             torch-cpu-dynamic-section.txt
+            tensor-autograd-smoke.log
+            ../research/torch_source_build/tests/tensor_autograd_smoke.cpp
             available-build-targets.txt
           if-no-files-found: error
