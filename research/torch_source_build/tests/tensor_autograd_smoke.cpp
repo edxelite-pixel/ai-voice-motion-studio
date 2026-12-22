@@ -4,8 +4,11 @@
 
 int main() {
   std::cerr << "SMOKE: entered main\n";
-  auto options = at::TensorOptions().dtype(at::kDouble).requires_grad(true);
+  // Tensor factories reject TensorOptions with requires_grad=true.
+  // Create the leaf tensor first, then enable gradient tracking in-place.
+  auto options = at::TensorOptions().dtype(at::kDouble);
   auto input = at::tensor({1.0, 2.0, 3.0}, options);
+  input.set_requires_grad(true);
   std::cerr << "SMOKE: tensor created\n";
   auto loss = (input * input).sum();
   std::cerr << "SMOKE: loss computed\n";
@@ -18,7 +21,7 @@ int main() {
     return 1;
   }
 
-  auto expected = at::tensor({2.0, 4.0, 6.0}, options.requires_grad(false));
+  auto expected = at::tensor({2.0, 4.0, 6.0}, options);
   if (!actual.allclose(expected, 1e-10, 1e-10)) {
     std::cerr << "FAIL: tensor autograd gradient mismatch\n";
     std::cerr << "actual: " << actual << "\n";
