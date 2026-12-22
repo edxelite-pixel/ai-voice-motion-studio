@@ -251,3 +251,12 @@ GitHub Actions run #26 (`50967877528`) completed successfully on the exact pinne
 A follow-on bounded check was added in `research/torch_source_build/tests/vits_operator_smoke.cpp`. It exercises a small CPU forward/backward graph using 1-D convolution, tanh, matrix multiplication, softmax and autograd, then checks output and gradients for finite values. The workflow compiles/runs this against the same scalar `libtorch_cpu.so` and records its runtime dependencies.
 
 **Boundary:** this operator smoke is a compatibility probe, not an ESPnet VITS model execution. It does not validate STFT/mel preprocessing, the complete VITS graph, Python `import torch`, model training, throughput, Android performance or licence clearance. Those remain separate gates. No Android source or APK was changed.
+
+
+## Python binding build gate added (2026-12-22)
+
+The successful scalar tensor/autograd and VITS-operator smoke run (#28, workflow run `50978205703`) establishes that the compiled CPU runtime can execute the tested native operators and produce finite gradients. The run log also records the smoke executable's direct runtime dependencies, including `libopenblas.so.0` and `libgfortran.so.5`; these remain in the separate native dependency/licence audit.
+
+The next CI gate now reconfigures the same exact-source scalar build with `BUILD_PYTHON=ON`, compiles the `torch_python` binding library, and checks its direct ELF dependencies and unresolved symbols for SLEEF/OpenMP runtime references. The workflow artifact has also been extended to retain the VITS operator smoke output and dependency list.
+
+**Scope boundary:** this new gate has been committed but has not yet run. A successful `torch_python` compile would still not prove `import torch`, patched ESPnet VITS execution, training throughput, Android feasibility or licence clearance. Those remain subsequent checks. No Android source or APK was changed.
