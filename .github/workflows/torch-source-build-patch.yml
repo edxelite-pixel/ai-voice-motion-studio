@@ -302,8 +302,9 @@ jobs:
           python audit_import_closure.py "$GITHUB_WORKSPACE/espnet-source" --output "$GITHUB_WORKSPACE/vits-import-closure.json"
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
-          report = json.loads(Path("$GITHUB_WORKSPACE/vits-import-closure.json").read_text())
+          report = json.loads((Path(os.environ["GITHUB_WORKSPACE"]) / "vits-import-closure.json").read_text())
           assert not report["forbidden_imports"], report["forbidden_imports"]
           assert not report["unresolved_espnet_imports"], report["unresolved_espnet_imports"]
           print(f"PASS: {report['visited_module_count']} ESPnet modules; no forbidden or unresolved imports.")
