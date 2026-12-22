@@ -192,28 +192,7 @@ jobs:
         working-directory: pytorch-source
         run: |
           cmake -S . -B build -DBUILD_PYTHON=ON -DPython_EXECUTABLE="$(command -v python)"
-          grep -q '^BUILD_PYTHON:BOOL=ON
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pytorch-scalar-cpu-runtime-audit
-          path: |
-            pytorch-source/build/CMakeCache.txt
-            pytorch-source/build/build.ninja
-            c10-dynamic-section.txt
-            torch-cpu-dynamic-section.txt
-            tensor-autograd-smoke.log
-            tensor-autograd-build.log
-            tensor-autograd-dependencies.txt
-            aten-config-header-locations.txt
-            available-build-targets.txt
-            vits-operator-smoke.log
-            vits-operator-dependencies.txt
-            python-build-targets.txt
-            torch-python-dynamic-section.txt
-            torch-python-dependencies.txt
-          if-no-files-found: warn
- build/CMakeCache.txt
+          grep -q "BUILD_PYTHON:BOOL=ON" build/CMakeCache.txt
           cmake --build build --target help | tee ../python-build-targets.txt
           grep -Eq '(^|[[:space:]])torch_python(:[[:space:]]|[[:space:]]|$)' ../python-build-targets.txt
           cmake --build build --target torch_python --parallel 2
@@ -225,7 +204,7 @@ jobs:
             exit 1
           fi
           if readelf -d "$python_lib" | grep -Eiq 'sleef|libgomp'; then
-            echo "Unexpected SLEEF or libgomp dependency in libtorch_python.so"
+            echo "Unexpected SLEEF or libgomp dynamic dependency in libtorch_python.so"
             exit 1
           fi
           ldd "$python_lib" | tee ../torch-python-dependencies.txt
@@ -246,4 +225,9 @@ jobs:
             tensor-autograd-dependencies.txt
             aten-config-header-locations.txt
             available-build-targets.txt
+            vits-operator-smoke.log
+            vits-operator-dependencies.txt
+            python-build-targets.txt
+            torch-python-dynamic-section.txt
+            torch-python-dependencies.txt
           if-no-files-found: warn
