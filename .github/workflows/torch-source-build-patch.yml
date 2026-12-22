@@ -286,6 +286,39 @@ jobs:
           grep -q 'PASS: import torch, CPU tensor math and Python autograd' ../python-torch-smoke.log
           ccache --show-stats
 
+      - name: Check out exact ESPnet source for VITS integration
+        uses: actions/checkout@v4
+        with:
+          repository: espnet/espnet
+          ref: 15aec4e0a7f64609f16198e93c31345346e4c06c
+          path: espnet-source
+          fetch-depth: 1
+          submodules: false
+
+      - name: Patch ESPnet VITS closure and build monotonic alignment extension
+        working-directory: research/vits_alignment
+        run: |
+          python apply_espnet_narrow_patches.py "$GITHUB_WORKSPACE/espnet-source" --apply
+          python audit_import_closure.py "$GITHUB_WORKSPACE/espnet-source" --output "$GITHUB_WORKSPACE/vits-import-closure.json"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("$GITHUB_WORKSPACE/vits-import-closure.json").read_text())
+          assert not report["forbidden_imports"], report["forbidden_imports"]
+          assert not report["unresolved_espnet_imports"], report["unresolved_espnet_imports"]
+          print(f"PASS: {report['visited_module_count']} ESPnet modules; no forbidden or unresolved imports.")
+          PY
+          python -m pip install -r requirements-build.txt typeguard
+          python setup.py build_ext --inplace
+          find vits_alignment -maxdepth 1 -type f -name '_maximum_path*.so' -print -quit | grep -q .
+          echo "PASS: Cython monotonic-alignment extension built."
+
+      - name: Run patched ESPnet VITS Python forward/backward smoke test
+        run: |
+          PYTHONPATH="$GITHUB_WORKSPACE/pytorch-source:$GITHUB_WORKSPACE/espnet-source:$GITHUB_WORKSPACE/research/vits_alignment" \
+            python research/torch_source_build/tests/vits_python_smoke.py | tee vits-python-smoke.log
+          grep -q 'PASS: patched ESPnet VITS generator forward/backward' vits-python-smoke.log
+
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
         uses: actions/upload-artifact@v4
