@@ -61,9 +61,10 @@ A successful CMake configure is not enough. Before considering the route:
    symbols and libraries.
 3. Inspect every produced ELF shared object with readelf/objdump and verify
    there is no SLEEF DT_NEEDED entry or unresolved Sleef_* symbol.
-4. Import torch; run tensor math and autograd checks.
-5. Run the pinned, patched ESPnet VITS forward/backward smoke tests.
-6. Measure representative training throughput and memory use.
+4. Build the optional Python binding target with BUILD_PYTHON=ON; audit its symbols and ELF dependencies.
+5. Import torch from the resulting build; run tensor math and autograd checks through Python.
+6. Run the pinned, patched ESPnet VITS forward/backward smoke tests.
+7. Measure representative training throughput and memory use.
 
 No PyTorch package is installed by this patch or its tests. No Android files are
 changed.
