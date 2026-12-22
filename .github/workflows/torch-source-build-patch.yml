@@ -245,15 +245,19 @@ jobs:
       - name: Stage complete Python runtime shared-library layout
         working-directory: pytorch-source
         run: |
-          cmake --build build --target torch_global_deps --parallel 2
+          cmake --build build --target torch_global_deps torch_shm_manager --parallel 2
           global_deps="$(find build -type f -name 'libtorch_global_deps.so' -print -quit)"
           test -n "$global_deps"
-          mkdir -p torch/lib
+          shm_manager="$(find build -type f -name 'torch_shm_manager' -perm -111 -print -quit)"
+          test -n "$shm_manager"
+          mkdir -p torch/lib torch/bin
           find build/lib -maxdepth 1 \( -type f -o -type l \) -name '*.so*' -exec cp -a -t torch/lib {} +
+          cp "$shm_manager" torch/bin/
           test -f torch/lib/libtorch_global_deps.so
           test -f torch/lib/libtorch_cpu.so
           test -f torch/lib/libc10.so
           test -f torch/lib/libtorch_python.so
+          test -x torch/bin/torch_shm_manager
           readelf -d torch/lib/libtorch_global_deps.so | tee ../torch-global-deps-dynamic-section.txt
           if readelf -d torch/lib/libtorch_global_deps.so | grep -Eiq 'sleef|libgomp'; then
             echo "Unexpected SLEEF or libgomp dependency in libtorch_global_deps.so"
