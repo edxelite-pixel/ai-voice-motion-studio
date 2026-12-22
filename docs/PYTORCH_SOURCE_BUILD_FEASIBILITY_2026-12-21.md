@@ -242,3 +242,12 @@ Follow-up diagnostic changes were committed:
 - The workflow enables `set -o pipefail`, records `ldd` dependencies, and preserves the dependency report as an artifact.
 
 Those diagnostic commits are newer than run #16; no CI result for them is recorded here yet. The next gate is to execute that updated smoke test, identify the exact failing stage, and only then claim tensor/autograd validation. No Android app source or APK was changed.
+
+
+## Scalar tensor/autograd and VITS-operator smoke milestone (2026-12-22)
+
+GitHub Actions run #26 (`50967877528`) completed successfully on the exact pinned PyTorch v2.16.0 source. Both workflow jobs passed. The native scalar CPU runtime build completed, its existing SLEEF symbol/direct-dependency checks passed, and the C++ tensor/autograd smoke test passed. The smoke test creates a tensor first and then enables gradient tracking; this avoids passing `requires_grad=true` through TensorOptions to a tensor factory.
+
+A follow-on bounded check was added in `research/torch_source_build/tests/vits_operator_smoke.cpp`. It exercises a small CPU forward/backward graph using 1-D convolution, tanh, matrix multiplication, softmax and autograd, then checks output and gradients for finite values. The workflow compiles/runs this against the same scalar `libtorch_cpu.so` and records its runtime dependencies.
+
+**Boundary:** this operator smoke is a compatibility probe, not an ESPnet VITS model execution. It does not validate STFT/mel preprocessing, the complete VITS graph, Python `import torch`, model training, throughput, Android performance or licence clearance. Those remain separate gates. No Android source or APK was changed.
