@@ -148,9 +148,29 @@ def main() -> None:
     assert not torch.equal(discriminator_before, discriminator_parameter)
     assert model._cache is None, "generator output cache was not cleared after D step"
 
+    model.eval()
+    with torch.no_grad():
+        inference = model.inference(
+            text=text[0],
+            noise_scale=0.0,
+            noise_scale_dur=0.0,
+            max_len=16,
+        )
+    waveform = inference["wav"]
+    attention = inference["att_w"]
+    durations = inference["duration"]
+    assert waveform.ndim == 1 and waveform.numel() > 0, "VITS inference returned empty audio"
+    assert torch.isfinite(waveform).all(), "VITS inference waveform is non-finite"
+    assert attention.ndim == 2 and torch.isfinite(attention).all()
+    assert durations.ndim == 1 and torch.isfinite(durations).all()
+
     print(
         "PASS: full ESPnet VITS synthetic GAN training step "
         f"(G={generator_loss.item():.6f}, D={discriminator_loss.item():.6f})"
+    )
+    print(
+        "PASS: ESPnet VITS CPU inference "
+        f"(samples={waveform.numel()}, attention={tuple(attention.shape)})"
     )
 
 
