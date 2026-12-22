@@ -202,8 +202,9 @@ def main() -> None:
             None, {"text": text.cpu().numpy().astype(np.int64)}
         )
         actual = dict(zip(wrapper.get_output_names(), actual_values))
-        for name in ("wav", "att_w", "dur"):
-            expected_array = expected[name].cpu().numpy()
+        expected_keys = {"wav": "wav", "att_w": "att_w", "dur": "duration"}
+        for name, expected_key in expected_keys.items():
+            expected_array = expected[expected_key].cpu().numpy()
             actual_array = actual[name]
             assert expected_array.shape == actual_array.shape, (
                 name, expected_array.shape, actual_array.shape
