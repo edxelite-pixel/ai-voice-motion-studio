@@ -151,7 +151,7 @@ jobs:
             exit "$config_status"
           fi
           g++ -std=c++20 -O2 -D_GLIBCXX_USE_CXX11_ABI=1 \
-            -I torch/include -I torch/csrc/api/include -I c10 -I build/aten/src -I aten/src \
+            -I . -I torch/include -I torch/csrc/api/include -I build/aten/src -I aten/src \
             ../research/torch_source_build/tests/tensor_autograd_smoke.cpp \
             -L build/lib -Wl,-rpath,"$PWD/build/lib" \
             -ltorch_cpu -lc10 -lopenblas -pthread -ldl \
