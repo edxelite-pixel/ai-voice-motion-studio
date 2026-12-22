@@ -102,13 +102,26 @@ def main() -> None:
     assert torch.isfinite(loss), "combined smoke loss is non-finite"
     loss.backward()
 
-    text_grad = generator.text_encoder.emb.weight.grad
-    decoder_grad = generator.decoder.input_conv.weight.grad
+    text_parameter = generator.text_encoder.emb.weight
+    decoder_parameter = generator.decoder.input_conv.weight
+    text_grad = text_parameter.grad
+    decoder_grad = decoder_parameter.grad
     assert text_grad is not None and torch.isfinite(text_grad).all(), "text encoder gradient missing/non-finite"
     assert decoder_grad is not None and torch.isfinite(decoder_grad).all(), "decoder gradient missing/non-finite"
 
+    # Exercise one real optimizer update on this synthetic mini-batch. This is
+    # a training-pipeline smoke test, not a quality or convergence benchmark.
+    text_before = text_parameter.detach().clone()
+    decoder_before = decoder_parameter.detach().clone()
+    optimizer = torch.optim.Adam(generator.parameters(), lr=1.0e-4)
+    optimizer.step()
+    assert torch.isfinite(text_parameter).all(), "text encoder parameter became non-finite"
+    assert torch.isfinite(decoder_parameter).all(), "decoder parameter became non-finite"
+    assert not torch.equal(text_before, text_parameter), "optimizer did not update text encoder"
+    assert not torch.equal(decoder_before, decoder_parameter), "optimizer did not update decoder"
+
     print(
-        "PASS: patched ESPnet VITS generator forward/backward "
+        "PASS: patched ESPnet VITS synthetic training step "
         f"(waveform={tuple(waveform.shape)}, loss={loss.item():.6f}, "
         f"kl={kl_loss.item():.6f})"
     )
