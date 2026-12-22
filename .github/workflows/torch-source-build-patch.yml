@@ -1,5 +1,6 @@
 name: PyTorch Scalar x86 SLEEF Patch Check
 # Scalar-only CPU runtime and tensor/autograd smoke validation.
+# Manual-dispatch fallback: path-filtered pushes also start this workflow.
 
 on:
   push:
