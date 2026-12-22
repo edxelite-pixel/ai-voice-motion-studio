@@ -318,7 +318,7 @@ jobs:
         run: |
           PYTHONPATH="$GITHUB_WORKSPACE/pytorch-source:$GITHUB_WORKSPACE/espnet-source:$GITHUB_WORKSPACE/research/vits_alignment" \
             python research/torch_source_build/tests/vits_python_smoke.py | tee vits-python-smoke.log
-          grep -q 'PASS: patched ESPnet VITS generator forward/backward' vits-python-smoke.log
+          grep -q 'PASS: patched ESPnet VITS synthetic training step' vits-python-smoke.log
 
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
