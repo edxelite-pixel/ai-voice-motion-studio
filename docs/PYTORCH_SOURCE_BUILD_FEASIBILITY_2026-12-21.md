@@ -260,3 +260,6 @@ The successful scalar tensor/autograd and VITS-operator smoke run (#28, workflow
 The next CI gate now reconfigures the same exact-source scalar build with `BUILD_PYTHON=ON`, compiles the `torch_python` binding library, and checks its direct ELF dependencies and unresolved symbols for SLEEF/OpenMP runtime references. The workflow artifact has also been extended to retain the VITS operator smoke output and dependency list.
 
 **Scope boundary:** this new gate has been committed but has not yet run. A successful `torch_python` compile would still not prove `import torch`, patched ESPnet VITS execution, training throughput, Android feasibility or licence clearance. Those remain subsequent checks. No Android source or APK was changed.
+
+
+**Workflow correction:** the first push attempt (run #29) failed before creating jobs because the newly inserted YAML step was malformed. The workflow block was rewritten and the corrected file committed as `8e756d18063348b577be0d5e27e9df7eda4deee9`. No successful run for that corrected commit is visible yet; do not count the Python-binding gate as tested.
