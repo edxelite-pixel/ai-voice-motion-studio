@@ -125,8 +125,8 @@ jobs:
           grep -q 'Project research: skipping SLEEF for Linux x86_64 scalar-only build' ../pytorch-configure.log
           echo "CMake configure succeeded."
           cmake -S . -B build -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
-          grep -q '^CMAKE_CXX_COMPILER_LAUNCHER:.*=ccache
-          grep -q '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache
+          grep -q '^CMAKE_CXX_COMPILER_LAUNCHER:.*=ccache' build/CMakeCache.txt
+          grep -q '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache' build/CMakeCache.txt
           echo "PASS: C and C++ compiler cache launchers are active."
 
       - name: Build foundational C10 target only
