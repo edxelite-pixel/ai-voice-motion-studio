@@ -9,6 +9,7 @@ from __future__ import annotations
 import torch
 
 from espnet2.gan_tts.vits.generator import VITSGenerator
+from espnet2.gan_tts.vits.loss import KLDivergenceLoss
 
 
 def main() -> None:
@@ -64,12 +65,21 @@ def main() -> None:
     feats = torch.randn(batch, 80, feature_steps, dtype=torch.float32)
     feats_lengths = torch.tensor([feature_steps], dtype=torch.long)
 
-    waveform, duration_nll, attention, *_ = generator(
+    (
+        waveform,
+        duration_nll,
+        attention,
+        _,
+        _,
+        y_mask,
+        latents,
+    ) = generator(
         text=text,
         text_lengths=text_lengths,
         feats=feats,
         feats_lengths=feats_lengths,
     )
+    z, z_p, m_p, logs_p, m_q, logs_q = latents
 
     expected_samples = 4 * 2 * 2
     assert waveform.shape == (batch, 1, expected_samples), waveform.shape
@@ -83,7 +93,12 @@ def main() -> None:
         rtol=1.0e-5,
     ), "monotonic alignment rows do not sum to one"
 
-    loss = waveform.square().mean() + duration_nll.mean()
+    # The text prior is trained by VITS' KL objective. Waveform reconstruction
+    # alone follows the posterior-encoder/decoder path and cannot prove that
+    # the text encoder receives gradients.
+    kl_loss = KLDivergenceLoss()(z_p, logs_q, m_p, logs_p, y_mask)
+    assert torch.isfinite(kl_loss), "KL loss is non-finite"
+    loss = waveform.square().mean() + duration_nll.mean() + kl_loss
     assert torch.isfinite(loss), "combined smoke loss is non-finite"
     loss.backward()
 
@@ -94,7 +109,8 @@ def main() -> None:
 
     print(
         "PASS: patched ESPnet VITS generator forward/backward "
-        f"(waveform={tuple(waveform.shape)}, loss={loss.item():.6f})"
+        f"(waveform={tuple(waveform.shape)}, loss={loss.item():.6f}, "
+        f"kl={kl_loss.item():.6f})"
     )
 
 
