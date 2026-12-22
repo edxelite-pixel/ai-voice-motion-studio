@@ -263,3 +263,20 @@ The next CI gate now reconfigures the same exact-source scalar build with `BUILD
 
 
 **Workflow correction:** the first push attempt (run #29) failed before creating jobs because the newly inserted YAML step was malformed. The workflow block was rewritten and the corrected file committed as `8e756d18063348b577be0d5e27e9df7eda4deee9`. No successful run for that corrected commit is visible yet; do not count the Python-binding gate as tested.
+
+
+## Python binding milestone and next import gate (2026-12-22)
+
+Workflow run #32 (`50992470459`) passed both jobs. The configure job compiled the `torch_python` target (177 Ninja actions for this stage) and linked `build/lib/libtorch_python.so`; the log emitted the explicit PASS marker after checking for direct SLEEF/OpenMP references. This validates the Python binding shared library compile, **not** Python package import.
+
+The next CI step builds the CMake `_C` module (the thin `torch._C` extension), places it beside the pinned source package for the smoke test, and attempts `import torch`, CPU tensor arithmetic and Python autograd. This gate is committed but not yet verified.
+
+Remaining major gates for this research route:
+1. Successful Python `import torch` plus Python tensor/autograd smoke.
+2. Actual pinned, patched ESPnet VITS Python forward/backward test (not just VITS-like C++ operators).
+3. Complete dependency/SBOM and licence/provenance audit, including BLAS, Fortran runtime, Python build/runtime packages and all transitive native libraries.
+4. Practical scratch-training throughput, peak memory and stability measurement on representative hardware.
+5. If the desktop route is viable, ONNX export/operator parity and package audit.
+6. Android ARM64 integration/device inference, Hindi-English listening quality, latency, RAM/battery and APK-size checks.
+
+These are six **major gates**, not six tiny unit tests; some will contain multiple subtests and any licence or performance blocker can stop the route. No Android code/APK has changed.
