@@ -52,6 +52,26 @@ removed. The patch is not upstream-supported and must not be used for Windows,
 ARM, POWER, vectorized builds, or LLVM-enabled builds. Scalar-only CPU
 performance may be too low for practical VITS training.
 
+## Python source-build packaging correction
+
+The Python import smoke test must stage the CMake-built runtime libraries in the
+layout expected by the source-tree package. In the pinned v2.16.0 source,
+`torch/__init__.py` looks for `torch/lib/libtorch_global_deps.so`, while
+`caffe2/CMakeLists.txt` defines `torch_global_deps` as a separate shared
+target. Building only `torch_python` and `_C` does not guarantee that this
+runtime library has been built or staged.
+
+The CI workflow now performs a short source-contract preflight, explicitly
+builds `torch_global_deps`, and copies the shared libraries from `build/lib`
+into `torch/lib` before importing the source-tree package. It also enables
+CMake's C and C++ compiler launchers through ccache and persists the ccache
+directory between Actions runs. Cache hits are expected to help only when
+compiler inputs remain unchanged; they do not guarantee a shorter first build.
+
+This fixes the identified missing-file cause in the workflow. It does not yet
+prove Python import success, VITS execution, performance, or licence clearance;
+those remain gated on the next Actions result.
+
 ## Validation gate
 
 A successful CMake configure is not enough. Before considering the route:
