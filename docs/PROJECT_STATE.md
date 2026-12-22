@@ -564,3 +564,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - Root cause identified from the pinned PyTorch v2.16.0 `aten/src/ATen/CMakeLists.txt`: `Config.h` is generated into the source tree at `aten/src/ATen/Config.h`, not `build/aten/src/ATen/Config.h`. The workflow's precondition checked the wrong location, so this was a workflow path error, not an autograd failure.
 - Corrected the workflow to check the source-tree generated header, explicitly capture compiler output/status, and include smoke build/runtime/dependency diagnostics in the artifact. Fix commit: `db5022931c1f553db55959ae391ead9c76b27051`.
 - A fresh run against this corrected commit is still required. No Python package/import, ESPnet VITS forward/backward, training or Android build has been run. Latest verified Android build remains #100.
+
+
+### Scalar PyTorch Python-binding milestone (2026-12-22)
+
+- Workflow run #32 (`50992470459`) passed both `configure-only` and `patch-validation`. The configure job built scalar `torch_cpu`, passed C++ tensor/autograd and VITS-style operator smoke tests, then compiled `libtorch_python.so` with `BUILD_PYTHON=ON`. The binding's direct ELF dependencies had no direct SLEEF or libgomp reference; it still links the scalar runtime and system/OpenBLAS libraries.
+- This is **Python binding compilation only**; it is not yet a successful `import torch`. The next CI step now builds the thin `torch._C` extension and runs a Python import/tensor/autograd smoke test. That new step is committed but its run has not yet been verified.
+- Remaining feasibility gates after import: execute the pinned patched ESPnet VITS model forward/backward in Python; audit the complete build/runtime dependency and licence closure (including OpenBLAS, libgfortran, Python dependencies and notices); measure realistic training throughput and peak memory. If those pass, separately test ONNX export and Android ARM64 inference, audio quality and device performance.
+- No Android app source changed and no APK was built. The PyTorch route remains experimental and is not approved for shipping.
