@@ -338,6 +338,7 @@ jobs:
           PYTHONPATH="$GITHUB_WORKSPACE/pytorch-source:$GITHUB_WORKSPACE/espnet-source:$GITHUB_WORKSPACE/research/vits_alignment" \
             python research/torch_source_build/tests/vits_gan_training_smoke.py | tee vits-gan-training-smoke.log
           grep -q 'PASS: full ESPnet VITS synthetic GAN training step' vits-gan-training-smoke.log
+          grep -q 'PASS: ESPnet VITS CPU inference' vits-gan-training-smoke.log
 
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
@@ -362,4 +363,7 @@ jobs:
             torch-global-deps-dynamic-section.txt
             torch-c-extension-dependencies.txt
             python-torch-smoke.log
+            vits-python-smoke.log
+            vits-gan-training-smoke.log
+            vits-import-closure.json
           if-no-files-found: warn
