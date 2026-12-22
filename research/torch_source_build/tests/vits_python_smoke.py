@@ -88,7 +88,7 @@ def main() -> None:
     loss.backward()
 
     text_grad = generator.text_encoder.emb.weight.grad
-    decoder_grad = generator.decoder.conv_pre.weight.grad
+    decoder_grad = generator.decoder.input_conv.weight.grad
     assert text_grad is not None and torch.isfinite(text_grad).all(), "text encoder gradient missing/non-finite"
     assert decoder_grad is not None and torch.isfinite(decoder_grad).all(), "decoder gradient missing/non-finite"
 
