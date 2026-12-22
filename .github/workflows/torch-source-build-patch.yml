@@ -72,10 +72,22 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: torch-scalar-ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            torch-scalar-ccache-${{ runner.os }}-
       - name: Install configure prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libopenblas-dev liblapack-dev libeigen3-dev
+          sudo apt-get install -y build-essential ccache libopenblas-dev liblapack-dev libeigen3-dev
+          mkdir -p "$HOME/.cache/ccache"
+          ccache --set-config=max_size=5G
+          ccache --zero-stats
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          ccache --show-config | head -30
           python -m pip install --upgrade pip
           python -m pip install "cmake>=3.27,<4" ninja numpy packaging pyyaml typing-extensions
       - name: Check out exact PyTorch v2.16.0 source and all submodules
@@ -88,6 +100,21 @@ jobs:
           submodules: recursive
       - name: Apply the narrowly guarded SLEEF patch
         run: python research/torch_source_build/patch_scalar_x86_sleef.py pytorch-source --apply
+      - name: Preflight Python runtime packaging contract
+        working-directory: pytorch-source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          caffe2 = Path("caffe2/CMakeLists.txt").read_text()
+          torch_init = Path("torch/__init__.py").read_text()
+          assert re.search(r"add_library\\(torch_global_deps SHARED", caffe2), "torch_global_deps target missing"
+          assert re.search(r"install\\(TARGETS torch_global_deps DESTINATION", caffe2), "torch_global_deps install rule missing"
+          assert 'get_file_path("torch", "lib", lib_name)' in torch_init, "Python import no longer expects torch/lib"
+          assert 'lib_name = f"libtorch_global_deps{lib_ext}"' in torch_init, "global dependency library name changed"
+          print("PASS: source defines torch_global_deps and Python import expects torch/lib")
+          PY
       - name: Configure CPU-only scalar libtorch (no compilation)
         working-directory: pytorch-source
         run: |
@@ -96,6 +123,10 @@ jobs:
           grep -E '^(USE_CUDA|USE_OPENMP|USE_LLVM|USE_DISTRIBUTED|BUILD_TEST):BOOL=' build/CMakeCache.txt
           grep -q 'Project research: skipping SLEEF for Linux x86_64 scalar-only build' ../pytorch-configure.log
           echo "CMake configure succeeded."
+          cmake -S . -B build -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          grep -q 'CMAKE_CXX_COMPILER_LAUNCHER:STRING=ccache' build/CMakeCache.txt
+          grep -q 'CMAKE_C_COMPILER_LAUNCHER:STRING=ccache' build/CMakeCache.txt
+          echo "PASS: C and C++ compiler cache launchers are active."
 
       - name: Build foundational C10 target only
         working-directory: pytorch-source
@@ -210,6 +241,25 @@ jobs:
           ldd "$python_lib" | tee ../torch-python-dependencies.txt
           echo "PASS: Python binding shared library compiled and passed direct SLEEF/OpenMP dependency checks."
 
+      - name: Stage complete Python runtime shared-library layout
+        working-directory: pytorch-source
+        run: |
+          cmake --build build --target torch_global_deps --parallel 2
+          global_deps="$(find build -type f -name 'libtorch_global_deps.so' -print -quit)"
+          test -n "$global_deps"
+          mkdir -p torch/lib
+          find build/lib -maxdepth 1 \( -type f -o -type l \) -name '*.so*' -exec cp -a -t torch/lib {} +
+          test -f torch/lib/libtorch_global_deps.so
+          test -f torch/lib/libtorch_cpu.so
+          test -f torch/lib/libc10.so
+          test -f torch/lib/libtorch_python.so
+          readelf -d torch/lib/libtorch_global_deps.so | tee ../torch-global-deps-dynamic-section.txt
+          if readelf -d torch/lib/libtorch_global_deps.so | grep -Eiq 'sleef|libgomp'; then
+            echo "Unexpected SLEEF or libgomp dependency in libtorch_global_deps.so"
+            exit 1
+          fi
+          echo "PASS: staged the CMake-declared Python runtime libraries under torch/lib."
+
       - name: Build torch._C extension and run Python import/autograd smoke test
         working-directory: pytorch-source
         run: |
@@ -229,6 +279,7 @@ jobs:
           print("PASS: import torch, CPU tensor math and Python autograd")
           PY
           grep -q 'PASS: import torch, CPU tensor math and Python autograd' ../python-torch-smoke.log
+          ccache --show-stats
 
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
@@ -250,6 +301,7 @@ jobs:
             python-build-targets.txt
             torch-python-dynamic-section.txt
             torch-python-dependencies.txt
+            torch-global-deps-dynamic-section.txt
             torch-c-extension-dependencies.txt
             python-torch-smoke.log
           if-no-files-found: warn
