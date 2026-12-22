@@ -25,7 +25,7 @@ jobs:
       - name: Unit-test guarded patch preparation
         run: python -m unittest discover -s research/torch_source_build/tests -v
       - name: Syntax-check research scripts
-        run: python -m py_compile research/torch_source_build/patch_scalar_x86_sleef.py research/torch_source_build/verify_scalar_build_contract.py research/torch_source_build/tests/test_patch_scalar_x86_sleef.py
+        run: python -m py_compile research/torch_source_build/patch_scalar_x86_sleef.py research/torch_source_build/verify_scalar_build_contract.py research/torch_source_build/tests/test_patch_scalar_x86_sleef.py research/torch_source_build/tests/vits_onnx_export_smoke.py
       - name: Check out exact PyTorch v2.16.0 source files
         uses: actions/checkout@v4
         with:
@@ -75,15 +75,18 @@ jobs:
           python-version: "3.13"
       - name: Install Python runtime dependencies for optimizer and VITS smoke tests
         run: |
-          python -m pip install "sympy>=1.13.3" "networkx>=2.5.1" "jinja2" "fsspec>=0.8.5" "filelock" "typing-extensions>=4.10.0"
+          python -m pip install "sympy>=1.13.3" "networkx>=2.5.1" "jinja2" "fsspec>=0.8.5" "filelock" "typing-extensions>=4.10.0" "onnx>=1.22.0" "onnxscript" "onnxruntime"
           python - <<'PY'
           import filelock
           import fsspec
           import jinja2
           import networkx
+          import onnx
+          import onnxruntime
+          import onnxscript
           import sympy
           import typing_extensions
-          print("PASS: PyTorch Python runtime dependencies are importable.")
+          print("PASS: PyTorch and ONNX export/runtime dependencies are importable.")
           PY
 
       - name: Restore compiler cache
@@ -340,6 +343,21 @@ jobs:
           grep -q 'PASS: full ESPnet VITS synthetic GAN training step' vits-gan-training-smoke.log
           grep -q 'PASS: ESPnet VITS CPU inference' vits-gan-training-smoke.log
 
+      - name: Check out pinned ESPnet-ONNX VITS exporter
+        uses: actions/checkout@v4
+        with:
+          repository: espnet/espnet_onnx
+          ref: 3c2cb0dafd885746073831ef4dd97d13aa8d61e1
+          path: espnet-onnx-source
+          fetch-depth: 1
+          submodules: false
+
+      - name: Export patched VITS to ONNX and verify CPU Runtime parity
+        run: |
+          PYTHONPATH="$GITHUB_WORKSPACE/pytorch-source:$GITHUB_WORKSPACE/espnet-source:$GITHUB_WORKSPACE/espnet-onnx-source:$GITHUB_WORKSPACE/research/vits_alignment" \
+            python research/torch_source_build/tests/vits_onnx_export_smoke.py | tee vits-onnx-export-smoke.log
+          grep -q 'PASS: ESPnet VITS ONNX export, checker and CPU Runtime parity' vits-onnx-export-smoke.log
+
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -365,5 +383,7 @@ jobs:
             python-torch-smoke.log
             vits-python-smoke.log
             vits-gan-training-smoke.log
+            vits-onnx-export-smoke.log
+            tiny-vits.onnx
             vits-import-closure.json
           if-no-files-found: warn
