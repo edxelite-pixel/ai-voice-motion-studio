@@ -187,6 +187,50 @@ jobs:
           ldd ../vits-operator-smoke | tee ../vits-operator-dependencies.txt
           timeout 120s ../vits-operator-smoke | tee ../vits-operator-smoke.log
           grep -q 'PASS: scalar CPU conv1d, tanh, matmul, softmax and autograd' ../vits-operator-smoke.log
+
+      - name: Configure and compile PyTorch Python bindings
+        working-directory: pytorch-source
+        run: |
+          cmake -S . -B build -DBUILD_PYTHON=ON -DPython_EXECUTABLE="$(command -v python)"
+          grep -q '^BUILD_PYTHON:BOOL=ON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytorch-scalar-cpu-runtime-audit
+          path: |
+            pytorch-source/build/CMakeCache.txt
+            pytorch-source/build/build.ninja
+            c10-dynamic-section.txt
+            torch-cpu-dynamic-section.txt
+            tensor-autograd-smoke.log
+            tensor-autograd-build.log
+            tensor-autograd-dependencies.txt
+            aten-config-header-locations.txt
+            available-build-targets.txt
+            vits-operator-smoke.log
+            vits-operator-dependencies.txt
+            python-build-targets.txt
+            torch-python-dynamic-section.txt
+            torch-python-dependencies.txt
+          if-no-files-found: warn
+ build/CMakeCache.txt
+          cmake --build build --target help | tee ../python-build-targets.txt
+          grep -Eq '(^|[[:space:]])torch_python(:[[:space:]]|[[:space:]]|$)' ../python-build-targets.txt
+          cmake --build build --target torch_python --parallel 2
+          python_lib="$(find build -type f -name 'libtorch_python.so' -print -quit)"
+          test -n "$python_lib"
+          readelf -d "$python_lib" | tee ../torch-python-dynamic-section.txt
+          if nm -D -u "$python_lib" 2>/dev/null | grep -Eiq 'Sleef_|sleef'; then
+            echo "Unexpected unresolved SLEEF symbol in libtorch_python.so"
+            exit 1
+          fi
+          if readelf -d "$python_lib" | grep -Eiq 'sleef|libgomp'; then
+            echo "Unexpected SLEEF or libgomp dependency in libtorch_python.so"
+            exit 1
+          fi
+          ldd "$python_lib" | tee ../torch-python-dependencies.txt
+          echo "PASS: Python binding shared library compiled and passed direct SLEEF/OpenMP dependency checks."
+
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
         uses: actions/upload-artifact@v4
