@@ -210,6 +210,26 @@ jobs:
           ldd "$python_lib" | tee ../torch-python-dependencies.txt
           echo "PASS: Python binding shared library compiled and passed direct SLEEF/OpenMP dependency checks."
 
+      - name: Build torch._C extension and run Python import/autograd smoke test
+        working-directory: pytorch-source
+        run: |
+          cmake --build build --target _C --parallel 2
+          extension="$(find build/torch -maxdepth 1 -type f -name '_C*.so' -print -quit)"
+          test -n "$extension"
+          cp "$extension" torch/
+          ldd "$extension" | tee ../torch-c-extension-dependencies.txt
+          PYTHONPATH="$PWD" python - <<'PY' | tee ../python-torch-smoke.log
+          import torch
+          assert torch.__version__.startswith("2.16")
+          x = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)
+          loss = (x * x).sum()
+          loss.backward()
+          assert torch.isfinite(loss)
+          assert torch.equal(x.grad, torch.tensor([2.0, 4.0, 6.0]))
+          print("PASS: import torch, CPU tensor math and Python autograd")
+          PY
+          grep -q 'PASS: import torch, CPU tensor math and Python autograd' ../python-torch-smoke.log
+
       - name: Upload configure, C10 and CPU runtime audit evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -230,4 +250,6 @@ jobs:
             python-build-targets.txt
             torch-python-dynamic-section.txt
             torch-python-dependencies.txt
+            torch-c-extension-dependencies.txt
+            python-torch-smoke.log
           if-no-files-found: warn
