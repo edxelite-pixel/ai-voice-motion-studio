@@ -286,6 +286,19 @@ jobs:
           grep -q 'PASS: import torch, CPU tensor math and Python autograd' ../python-torch-smoke.log
           ccache --show-stats
 
+      - name: Install Python runtime dependencies for optimizer and VITS smoke tests
+        run: |
+          python -m pip install "sympy>=1.13.3" "networkx>=2.5.1" "jinja2" "fsspec>=0.8.5" "filelock" "typing-extensions>=4.10.0"
+          python - <<'PY'
+          import filelock
+          import fsspec
+          import jinja2
+          import networkx
+          import sympy
+          import typing_extensions
+          print("PASS: PyTorch Python runtime dependencies are importable.")
+          PY
+
       - name: Check out exact ESPnet source for VITS integration
         uses: actions/checkout@v4
         with:
