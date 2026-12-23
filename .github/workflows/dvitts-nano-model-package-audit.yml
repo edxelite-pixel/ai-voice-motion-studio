@@ -86,6 +86,12 @@ jobs:
               report += ["", "Licence and notice files:"]
               licence_files = [n for n in names if any(t in pathlib.PurePosixPath(n).name.lower() for t in ("license", "licence", "notice", "third_party"))]
               report += licence_files or ["No licence/notice filenames found"]
+              for target in licence_files:
+                  if pathlib.PurePosixPath(target).name.upper() in ("THIRD_PARTY_LICENSES", "LICENSE", "LICENCE", "NOTICE"):
+                      report += ["", f"===== CONTENT: {target} =====", z.read(target).decode("utf-8", errors="replace")[:20000]]
+              voice_indexes = [n for n in names if pathlib.PurePosixPath(n).name == "index.json" and "/voices/" in n]
+              for target in voice_indexes:
+                  report += ["", f"===== VOICE ATTRIBUTION INDEX: {target} =====", z.read(target).decode("utf-8", errors="replace")[:16000]]
               report += ["", "Largest archive entries:"]
               sizes = sorted(((i.file_size, i.filename) for i in z.infolist()), reverse=True)
               report += [f"{size:>14}  {name}" for size, name in sizes[:40]]
