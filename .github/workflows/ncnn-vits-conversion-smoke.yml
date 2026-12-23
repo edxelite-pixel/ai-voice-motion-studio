@@ -69,7 +69,7 @@ jobs:
 
       - name: Convert synthetic VITS and compare ncnn CPU outputs
         env:
-          PYTHONPATH: \${{ github.workspace }}/espnet-source:\${{ github.workspace }}/espnet-onnx-source:\${{ github.workspace }}/research/vits_alignment:\${{ github.workspace }}/research/torch_source_build/tests
+          PYTHONPATH: ${{ github.workspace }}/espnet-source:${{ github.workspace }}/espnet-onnx-source:${{ github.workspace }}/research/vits_alignment:${{ github.workspace }}/research/torch_source_build/tests
         run: |
           set -o pipefail
           python research/ncnn_android/ncnn_vits_smoke.py | tee ncnn-vits-smoke.log
