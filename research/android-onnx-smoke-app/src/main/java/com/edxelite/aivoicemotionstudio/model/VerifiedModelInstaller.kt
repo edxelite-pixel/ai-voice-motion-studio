@@ -216,27 +216,35 @@ object VerifiedModelInstaller {
     private fun verifyManifest(root: File): Set<String> {
         val manifestFile = File(root, "manifest.json")
         val json = manifestFile.readText(Charsets.UTF_8)
-        val entryPattern = Regex(
-            """"((?:\\.|[^"\\])+)"\s*:\s*\{([^{}]*)}""",
-            setOf(RegexOption.DOT_MATCHES_ALL)
-        )
-        val md5Pattern = Regex(""""md5"\s*:\s*"([0-9a-fA-F]{32})"""")
-        val laptopPattern = Regex(""""laptop_only"\s*:\s*true""")
+        // Use Android's platform JSON parser instead of a fragile regex. Manifest
+        // paths may contain escaped characters, and Java's regex parser rejects
+        // the previous nested character-class pattern on device.
+        val manifest = try {
+            org.json.JSONObject(json)
+        } catch (error: org.json.JSONException) {
+            throw IllegalArgumentException("manifest.json is not valid JSON.", error)
+        }
         val checked = linkedSetOf<String>()
-        for (match in entryPattern.findAll(json)) {
-            val name = match.groupValues[1].replace("\\/", "/")
-            val metadata = match.groupValues[2]
+        val keys = manifest.keys()
+        while (keys.hasNext()) {
+            val name = keys.next()
+            val metadata = manifest.optJSONObject(name)
+                ?: throw IllegalArgumentException("Manifest entry has invalid metadata: $name")
             val relative = safeRelativePath(name)
             val file = File(root, relative).canonicalFile
-            require(file.toPath().startsWith(root.canonicalFile.toPath())) { "Manifest contains an unsafe path." }
-            val md5 = md5Pattern.find(metadata)?.groupValues?.get(1)
-            // The publisher's phone-only package intentionally omits laptop_only files.
-            // Their manifest entries still contain MD5 values; match upstream's rule:
-            // skip only when marked laptop_only and absent, but verify if the file exists.
-            if (laptopPattern.containsMatchIn(metadata) && !file.exists()) continue
+            require(file.toPath().startsWith(root.canonicalFile.toPath())) {
+                "Manifest contains an unsafe path."
+            }
+            val laptopOnly = metadata.optBoolean("laptop_only", false)
+            // The phone-only package intentionally omits laptop_only files.
+            // Verify them normally if they are present.
+            if (laptopOnly && !file.exists()) continue
+            val md5 = metadata.optString("md5").takeIf { it.matches(Regex("[0-9a-fA-F]{32}")) }
             require(md5 != null) { "Manifest entry is missing a valid MD5 checksum: $name" }
             require(file.isFile) { "Model file is missing: $name" }
-            require(md5(file).equals(md5, ignoreCase = true)) { "Model file failed MD5 verification: $name" }
+            require(md5(file).equals(md5, ignoreCase = true)) {
+                "Model file failed MD5 verification: $name"
+            }
             checked += relative
         }
         require(checked.isNotEmpty()) { "Could not parse any model file checksums from manifest.json." }
