@@ -76,7 +76,7 @@ class MainActivity : Activity() {
             check(session.inputNames == setOf("text")) {
                 "Unexpected model inputs: ${session.inputNames}"
             }
-            check(session.outputNames == setOf("wav", "att_w", "duration")) {
+            check(session.outputNames == setOf("wav", "att_w", "dur")) {
                 "Unexpected model outputs: ${session.outputNames}"
             }
 
