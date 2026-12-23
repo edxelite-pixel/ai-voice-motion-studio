@@ -89,6 +89,7 @@ jobs:
           path: |
             ncnn-vits-smoke.log
             pnnx-operator-probe/
+            pnnx-real-node-probe/
             tiny-vits-onnx-graph-diagnostic.txt
             tiny-vits-inferred.onnx
             tiny-vits.onnx
