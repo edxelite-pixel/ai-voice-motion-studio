@@ -67,6 +67,12 @@ jobs:
           python setup.py build_ext --inplace
           find vits_alignment -maxdepth 1 -type f -name '_maximum_path*.so' -print -quit | grep -q .
 
+      - name: Probe isolated ONNX operators with PNNX
+        env:
+          PYTHONPATH: ${{ github.workspace }}/espnet-source:${{ github.workspace }}/espnet-onnx-source:${{ github.workspace }}/research/vits_alignment:${{ github.workspace }}/research/torch_source_build/tests
+        run: |
+          python research/ncnn_android/pnnx_operator_probe.py
+
       - name: Convert synthetic VITS and compare ncnn CPU outputs
         env:
           PYTHONPATH: ${{ github.workspace }}/espnet-source:${{ github.workspace }}/espnet-onnx-source:${{ github.workspace }}/research/vits_alignment:${{ github.workspace }}/research/torch_source_build/tests
@@ -82,6 +88,9 @@ jobs:
           name: ncnn-synthetic-vits-conversion
           path: |
             ncnn-vits-smoke.log
+            pnnx-operator-probe/
+            tiny-vits-onnx-graph-diagnostic.txt
+            tiny-vits-inferred.onnx
             tiny-vits.onnx
             tiny-vits.ncnn.param
             tiny-vits.ncnn.bin
