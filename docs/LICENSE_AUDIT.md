@@ -86,7 +86,7 @@ This is a technical inventory, not a legal opinion or guarantee against all lice
 
 ### Current conclusion
 
-No candidate in this review passes every project requirement at once: MIT/Apache-only licensing across model, voices, training-data provenance and runtime; practical Android CPU/memory use; and dependable Hindi + English output.
+No candidate in this review has yet passed every project requirement at once: verified commercial rights and attribution across model, voices, training-data provenance and runtime; practical Android CPU/memory use; and dependable Hindi + English output. CC-BY training data is no longer an automatic rejection, but its exact source and attribution chain must still be verified.
 
 Do not select a model solely because its Hugging Face license field says apache-2.0. A model's declared license does not automatically clear the datasets, preset voices, phonemizer, tokenizer, normalizer or runtime dependencies used with it.
 
@@ -95,7 +95,7 @@ Next action: continue looking for a Hindi/English model with explicit MIT/Apache
 
 ## Personal voice / voice adaptation candidates checked on 2026-12-20
 
-The My Voice requirement is stricter than ordinary voice cloning: the user should be able to adapt/train a personal model from consented recordings, and the complete software + pretrained checkpoint + dataset + dependency chain must satisfy the project's MIT/Apache-2.0/BSD policy. A permissive code repository alone is not sufficient.
+The My Voice requirement is stricter than ordinary voice cloning: the user should be able to adapt/train a personal model from consented recordings, and the complete software + pretrained checkpoint + dataset + dependency chain must satisfy the project's commercial no-royalty policy (including accepted CC-BY and MPL-2.0 obligations). A permissive code repository alone is not sufficient.
 
 | Candidate | Useful technical facts | License / provenance / platform finding | Decision |
 |---|---|---|---|
@@ -430,9 +430,9 @@ A new technically relevant candidate was found: Prakhar Khatri's DviTTS-Nano.
 
 ### Decision
 
-**DviTTS-Nano is the strongest Android engineering reference found so far, but is NOT APPROVED for inclusion under the current project licence policy.** Its documented phone footprint and native Kotlin/ONNX implementation make it useful as a design/benchmark reference only. Do not bundle its weights, preset voice assets, or runtime until the CC-BY dataset rights question is resolved and the exact Android runtime/source dependency closure is audited. Do not copy code into our app without a separate file-by-file licence review.
+**DviTTS-Nano is re-opened for commercial review under the revised policy, but is NOT APPROVED for integration yet.** CC-BY-4.0 training corpora and preset-voice sources are now potentially acceptable with complete attribution and verified redistribution rights. Its published Python frontend still includes LGPL-2.1 num2words and must not be shipped as-is. The Android Kotlin frontend, runtime dependency closure, exact model/voice rights, and phone memory/latency must be audited independently. Do not bundle weights or copy code until those checks pass.
 
-Potential future path: ask the author whether there is a commercially redistributable checkpoint trained only on datasets/components compatible with our policy, and whether the Android-specific number normalizer can be used without the LGPL Python package. No contact has been made.
+Next step: inspect the Android Kotlin number-normalization implementation and exact Gradle dependency closure, then determine whether the Android path avoids the LGPL Python package. No author contact has been made.
 
 Sources inspected:
 - Model card: https://huggingface.co/prakharkhatri/dvitts-nano
@@ -446,12 +446,12 @@ Sources inspected:
 
 ## Pocket TTS Hindi and uccharan frontend review (2026-12-20)
 
-### Pocket TTS Hindi v0.1 — rejected for current shipping policy
+### Pocket TTS Hindi v0.1 — re-opened for review under revised CC-BY policy
 
 - Found a Hindi-only prompt-based voice-cloning model with a five-graph ONNX CPU bundle and a native C++ runtime snapshot. The public model card describes 109.5M parameters, 219 MB BF16 weights, approximately 240 MB selectively quantized ONNX bundle, 24 kHz output, and reference-audio voice conditioning. This is materially closer to a practical Android prototype than the earlier 2B–3B candidates, but no Android build or device benchmark has been performed for this project.
 - The model card explicitly declares the Hindi model weights **CC-BY-4.0**. Its disclosed training data is AI4Bharat IndicVoices Hindi (803.31 hours) and Kathbath Hindi (128.81 hours), both also identified as CC-BY-4.0 in the model notice. Pocket TTS / Mimi runtime components are identified as MIT, but permissive runtime code does not change the model-weight/data licence.
 - The model is Hindi-only; English/code-switching was not systematically tested. Its training data had effectively no punctuation coverage; numbers, abbreviations, rare names and long-form text require broader evaluation. The published CPU benchmark is on an AMD EPYC server, not an Android handset. The model card labels it an early research release.
-- **Decision: NOT APPROVED for bundling or use as a base checkpoint under the current MIT/Apache/BSD-only policy.** Keep only as an engineering reference for the ONNX/native inference shape. Do not download or integrate its weights into the Android app.
+- **Decision: RE-OPENED for commercial review, not approved for integration yet.** CC-BY-4.0 model weights and disclosed CC-BY-4.0 training datasets may fit our no-royalty commercial goal with correct attribution and verified redistribution rights. It remains Hindi-only, early-stage, without verified Android device performance or a complete dependency audit. Keep it isolated pending those checks.
 - Sources: https://huggingface.co/saryps-labs/pocket-tts-hindi ; https://huggingface.co/saryps-labs/pocket-tts-hindi/blob/main/onnx/README.md
 
 ### uccharan 1.2.2 — promising G2P/text frontend, not a TTS engine
@@ -464,7 +464,7 @@ Sources inspected:
 
 ### Updated My Voice direction
 
-- Pocket TTS Hindi demonstrates a compact Hindi prompt-cloning architecture, but its CC-BY model weights and Hindi-only coverage make it unsuitable under the current product policy.
+- Pocket TTS Hindi is now licence-eligible for further review in principle because CC-BY-4.0 is accepted with attribution; its Hindi-only coverage, early research status, Android feasibility and data/weight rights still need validation.
 - The cleanest remaining path is still an independently authored frontend plus a permissively licensed training/inference stack trained from scratch only on the consenting user's own recordings and transcripts. This is a research path, not yet a selected implementation.
 - Do not begin the My Voice production UI or add model/runtime dependencies until a minimal dependency closure, training compute requirement, export route and Android inference benchmark are verified.
 
