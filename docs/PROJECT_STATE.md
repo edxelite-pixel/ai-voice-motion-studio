@@ -589,3 +589,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Initial CI run #110 (`51274773144`) failed on a Kotlin invalid escape in the NUL-path check. That was fixed, along with manifest whitespace parsing and rollback handling. Fresh CI run #114 (`51275062665`) is the current verification run; inspect its final status before treating the helper as build-tested.
 - Detailed findings: `docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md`.
 - Next: confirm the real DviTTS manifest shape and required model-file allowlist, pass CI, then test import only in an isolated research flow. Production TTS remains unchanged. Model/voice redistribution rights and ONNX Runtime native SBOM remain open release gates.
+
+
+### DviTTS safe model-import validation update (2026-12-23)
+
+- Android build #119 (`51279153085`) completed successfully on commit `a90581d84e3f917ca22cb2397d3c22fbd691a4e2`. Android lint, debug APK assembly, dependency report capture and artifact upload all passed.
+- The isolated `VerifiedModelInstaller` now checks DviTTS-Nano's required package layout: config/manifest, tokenizer, text map, constants, voice index, at least one voice embedding, and config-declared s1/mf/dec/wm/vad ONNX graphs. Required model assets must be covered by the publisher manifest.
+- Synthetic DviTTS-style package tests are included in the green build. This validates the helper's expected synthetic structure only; the real upstream model archive has **not** yet been inspected against the helper.
+- The helper remains isolated and is not connected to production UI or TTS. Production Android app continues to use the installed Android TTS provider.
+- Detailed checkpoint: `docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md`.
+- Next bounded step: inspect pinned upstream Android loader/config metadata and obtain the actual phone-only model archive to compare its file list, manifest and config with the importer. Keep the model/voice redistribution and ONNX Runtime native SBOM/licence gates open; do not integrate into production yet.
