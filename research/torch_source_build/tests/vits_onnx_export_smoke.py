@@ -246,16 +246,28 @@ def main() -> None:
     # The stochastic duration flow contains exact GELU. PNNX's ncnn backend
     # does not implement ONNX Erf, so use the standard tanh GELU approximation.
     # Bound its pointwise error before changing the inference-only flow.
+    duration_predictor = source_model.generator.duration_predictor
+    # The predictor's root DDS block is also part of inference, before the
+    # inverse flows. It was previously missed, leaving four exact GELU/Erf
+    # operators in the exported graph.
+    duration_input_gelus = [
+        module
+        for module in duration_predictor.dds.modules()
+        if isinstance(module, torch.nn.GELU)
+    ]
     duration_flow_gelus = [
         module
-        for flow in source_model.generator.duration_predictor.flows
+        for flow in duration_predictor.flows
         for module in flow.modules()
         if isinstance(module, torch.nn.GELU)
     ]
-    if len(duration_flow_gelus) != 8:
+    if len(duration_input_gelus) != 4 or len(duration_flow_gelus) != 8:
         raise RuntimeError(
-            f"Expected 8 inference duration-flow GELU modules, got {len(duration_flow_gelus)}"
+            "Unexpected inference duration GELU layout: "
+            f"root DDS={len(duration_input_gelus)}, "
+            f"inverse flows={len(duration_flow_gelus)}"
         )
+    inference_duration_gelus = duration_input_gelus + duration_flow_gelus
     gelu_probe = torch.linspace(-10.0, 10.0, 20001)
     gelu_error = (
         torch.nn.functional.gelu(gelu_probe, approximate="none")
@@ -263,10 +275,11 @@ def main() -> None:
     ).abs().max().item()
     if gelu_error > 5e-4:
         raise RuntimeError(f"tanh GELU approximation error too large: {gelu_error}")
-    for module in duration_flow_gelus:
+    for module in inference_duration_gelus:
         module.approximate = "tanh"
     print(
-        f"Applied tanh GELU to {len(duration_flow_gelus)} inference-flow modules; "
+        f"Applied tanh GELU to {len(inference_duration_gelus)} inference duration modules "
+        f"(root DDS={len(duration_input_gelus)}, inverse flows={len(duration_flow_gelus)}); "
         f"maximum scalar error={gelu_error:.7g}"
     )
 
