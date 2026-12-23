@@ -36,7 +36,7 @@ Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelIns
 
 - Initial Android build run #110 (`51274773144`) failed during Kotlin compilation because the NUL-byte check used an invalid escaped character literal. This was a code error in the new helper, not an Android SDK/setup failure.
 - The NUL check was changed to a code-point check; manifest whitespace parsing and rollback handling were corrected.
-- A fresh Android build was triggered for the corrected source. Do not call this helper build-tested until the newest run completes with a green conclusion.
+- The corrected source is in Android build run #114 (`51275062665`), currently in progress at the time of this note. Do not call this helper build-tested until that run completes with a green conclusion.
 
 ## Boundaries / next steps
 
