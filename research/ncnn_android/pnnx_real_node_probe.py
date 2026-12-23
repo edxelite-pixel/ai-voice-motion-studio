@@ -53,6 +53,7 @@ def main():
     report = [
         "PNNX real VITS node isolation probe",
         "Each selected node is wrapped as a one-node ONNX graph with inferred input shapes.",
+        "Multi-input shapes are passed as one PNNX inputshape profile; inputshape2 is reserved for alternate profiles.",
         "This diagnoses node-level conversion; it does not prove full graph compatibility.",
         "Selected node counts: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())),
         "",
@@ -70,14 +71,19 @@ def main():
         graph_inputs = []
         graph_outputs = []
         node_initializers = []
-        shape_args = []
+        input_shape_specs = []
+        seen_inputs = set()
         unsupported_reason = None
 
         for input_name in node.input:
-            if not input_name or input_name in initializers:
-                if input_name in initializers:
-                    node_initializers.append(initializers[input_name])
+            if not input_name:
                 continue
+            if input_name in initializers:
+                node_initializers.append(initializers[input_name])
+                continue
+            if input_name in seen_inputs:
+                continue
+            seen_inputs.add(input_name)
             value = info.get(input_name)
             if value is None:
                 unsupported_reason = f"missing inferred input metadata: {input_name}"
@@ -89,8 +95,7 @@ def main():
                 unsupported_reason = f"unknown input shape/type: {input_name}"
                 break
             graph_inputs.append(helper.make_tensor_value_info(input_name, elem_type, shape))
-            key = "inputshape" if not shape_args else f"inputshape{len(shape_args) + 1}"
-            shape_args.append(f"{key}=[{','.join(map(str, shape))}]{dtype}")
+            input_shape_specs.append(f"[{','.join(map(str, shape))}]{dtype}")
 
         if unsupported_reason is None:
             for output_name in node.output:
@@ -125,7 +130,11 @@ def main():
         mini.ir_version = min(model.ir_version, 9)
         model_path = case_dir / "node.onnx"
         onnx.save(mini, str(model_path))
-        command = ["pnnx", str(model_path.resolve()), *shape_args]
+        # PNNX uses inputshape2/inputshape3 for alternate shape profiles of
+        # the same model inputs, NOT for additional input tensors. Multiple
+        # tensors in one profile must be comma-separated in a single argument.
+        shape_arg = "inputshape=" + ",".join(input_shape_specs)
+        command = ["pnnx", str(model_path.resolve()), shape_arg]
         try:
             result = subprocess.run(
                 command, cwd=case_dir, text=True, stdout=subprocess.PIPE,
