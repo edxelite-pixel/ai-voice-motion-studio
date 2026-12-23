@@ -3,6 +3,10 @@ plugins {
 }
 
 android {
+    sourceSets.getByName("main").java.srcDir(
+        "../../app/src/main/java/com/edxelite/aivoicemotionstudio/model"
+    )
+
     namespace = "com.edxelite.aivoicemotionstudio.onnxsmoke"
     compileSdk {
         version = release(37) {
