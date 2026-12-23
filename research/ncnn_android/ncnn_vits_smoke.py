@@ -90,5 +90,5 @@ def main() -> None:
         "at token lengths 2 and 6; not a trained voice model or Android benchmark"
     )
 
-if ___name__ == "__main__":
+if __name__ == "__main__":
     main()
