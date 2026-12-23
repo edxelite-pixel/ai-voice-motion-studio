@@ -4,7 +4,34 @@ Last reviewed: 2026-12-19
 
 ## Project policy
 
-For application code and shipped third-party components, prefer **MIT or Apache-2.0 only**. Reject GPL/AGPL/LGPL, non-commercial restrictions, CC-BY-NC, unclear provenance, and assets whose redistribution terms cannot be established. Keep exact license texts and required notices for every shipped component.
+The commercial product goal is to distribute the Android app commercially (paid, ad-supported, or otherwise monetized) with **no recurring royalties, per-install charges, model usage fees, or mandatory licence payments**. Attribution and narrowly scoped source-disclosure obligations are acceptable. The application itself should remain closed-source.
+
+### Accepted licences (subject to component-level review)
+
+- **MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Boost, CC0 / public domain:** acceptable when the exact asset, version, provenance, notices and redistribution rights are verified.
+- **CC-BY 3.0 / 4.0:** acceptable for training audio, datasets, and other assets only after verifying the exact licence version, attribution requirements, source/provenance, any third-party rights, and whether the intended use and redistribution are covered. Preserve attribution, licence links, modification notices where applicable, and any required notices. CC-BY permission for a dataset does not automatically determine the licence of model weights trained on it; assess weights and data separately.
+- **MPL-2.0:** acceptable for code dependencies. If MPL-covered files are modified and distributed, provide the corresponding source for those covered files and modifications under MPL-2.0 and satisfy the applicable notice/source-availability requirements. Keep unrelated proprietary app files closed-source; do not assume the entire app must be disclosed. Check each file for alternative or additional notices and exclude incompatible components.
+
+### Rejected / not cleared
+
+- **GPL / AGPL:** reject for shipped app dependencies because they conflict with the closed-source product goal.
+- **LGPL:** avoid by default; consider only after a separate legal and technical review of the exact linking, modification, relinking and distribution obligations.
+- **CC-BY-NC and other non-commercial terms:** reject.
+- **CC-BY-SA:** reject by default because share-alike obligations are outside the chosen product policy.
+- **CC-BY-ND:** reject for assets that may need adaptation or modification.
+- Any licence or asset with unclear provenance, undisclosed training sources, conflicting terms, or unverified commercial redistribution rights: **not approved**.
+
+### Mandatory checks for every model / dataset / dependency
+
+1. Verify the exact version and the licence for source code, model weights, training data, voice recordings, tokenizer, lexicon, phonemizer, preprocessing, runtime, and every transitive dependency separately.
+2. Confirm commercial use and redistribution are allowed without royalties, per-use fees, or required paid access.
+3. Record attribution, notices, source-offer/source-publication obligations, and any restrictions in this audit before integration.
+4. Do not infer that model weights inherit the code licence, or that a permissive model card clears the training data and preset voices.
+5. Keep the Android app offline-first and closed-source; only publish source files where a dependency's licence specifically requires it.
+
+This is an engineering policy, not a legal opinion or guarantee against all licensing claims. Obtain legal review for ambiguous derivative-model, dataset, patent, or redistribution questions before release.
+
+Build tooling and Android platform SDKs are not copied into the APK as application libraries; nevertheless, their licenses should be recorded separately from runtime dependencies.
 
 Build tooling and Android platform SDKs are not copied into the APK as application libraries; nevertheless, their licenses should be recorded separately from runtime dependencies.
 
