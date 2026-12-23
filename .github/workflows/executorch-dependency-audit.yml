@@ -1,0 +1,38 @@
+name: ExecuTorch Android dependency licence inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/executorch-dependency-audit.yml'
+      - 'research/executorch_android/dependency-audit/**'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Resolve exact documented dependencies and all transitives
+        run: |
+          ./gradlew -p research/executorch_android/dependency-audit copyAuditArtifacts --no-daemon
+          ./gradlew -p research/executorch_android/dependency-audit dependencies --configuration auditRuntime --no-daemon > dependency-tree.txt
+          python3 research/executorch_android/dependency-audit/audit_artifacts.py
+      - name: Upload dependency audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: executorch-android-dependency-audit
+          path: |
+            research/executorch_android/dependency-audit/build/audit-artifacts/**
+            dependency-tree.txt
+            dependency-audit-inventory.md
+          if-no-files-found: error
+          retention-days: 30
