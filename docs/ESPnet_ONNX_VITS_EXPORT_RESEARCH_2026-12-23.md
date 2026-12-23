@@ -24,15 +24,27 @@ This is a promising route for an offline Android runtime because ONNX Runtime ha
 5. Android proof requires packaging the exported graph and tokenizer/text frontend, running it through the Android ONNX Runtime AAR, and measuring latency, peak memory and output quality on the target phone.
 6. This validates a technical export path only. It does not approve any model, dataset, tokenizer, phonemizer or voice asset for commercial distribution.
 
+## Validation status (2026-12-23)
+
+The synthetic export gate is now complete:
+
+1. The pinned ESPnet-ONNX wrapper exported a tiny synthetic VITS graph at opset 18.
+2. ONNX checker passed.
+3. ONNX Runtime CPU inference passed for text lengths 2 and 6.
+4. The ONNX outputs were compared against the patched PyTorch wrapper and passed the configured numeric tolerances.
+5. The same synthetic VITS graph was packaged in a separate Android research APK and **ONNX Runtime CPU inference passed on the user's physical Android phone** for text lengths 2 and 6; all three outputs were present and finite. This is a synthetic architecture/runtime test, not a trained Hindi/English voice or a performance benchmark.
+6. The ONNX Runtime Android AAR's exact native third-party inventory remains under audit. MPL-2.0 is now accepted by project policy, but per-ABI mapping and source-notice compliance still need proof.
+
+The parallel PNNX/ncnn conversion experiment remains failed at full-graph conversion (`std::invalid_argument: stoi`) even though isolated operator probes and ONNX export/CPU parity pass. ExecuTorch export remains blocked by a data-dependent dynamic-shape guard. These two paths are paused rather than receiving more speculative patches.
+
 ## Next validation gate
 
-After the current PyTorch/ESPnet CPU inference smoke test passes:
+Prioritize the already demonstrated ONNX Runtime Android route:
 
-1. Add a tiny synthetic VITS export test using the exact pinned ESPnet-ONNX wrapper.
-2. Export an ONNX graph with opset 18.
-3. Validate the graph with ONNX checker.
-4. Run ONNX Runtime CPU inference for multiple text lengths.
-5. Compare outputs with the PyTorch wrapper within documented numeric tolerances.
-6. Audit the exporter and runtime dependency licences separately from the model/data licences.
+1. Complete the exact ONNX Runtime Android AAR native-component and licence/source-availability audit under the revised MPL-2.0 policy.
+2. Keep the production app unchanged until the runtime is cleared.
+3. Prepare a real, consented Hindi/English single-speaker model only after the training-data, frontend and dependency licences are cleared.
+4. Export that real checkpoint and repeat Android CPU correctness, memory, latency, audio-quality and device-compatibility tests.
+5. Only then plan production integration.
 
-Do not integrate an ONNX graph into Android or call the route production-ready until those checks pass.
+Do not treat the synthetic graph as a trained voice model or as proof of real-time phone performance.
