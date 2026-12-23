@@ -38,7 +38,9 @@ class TupleOutputWrapper(torch.nn.Module):
         # Keep the output sequence length symbolic and tied to the text length.
         # The stochastic duration predictor creates a data-dependent output size,
         # which this ExecuTorch export smoke intentionally tests separately.
-        durations = torch.ones_like(text, dtype=torch.float32)
+        durations = torch.ones(
+            (1, 1, text.shape[0]), dtype=torch.float32, device=text.device
+        )
         outputs = self.model(text, durations=durations)
         return outputs["wav"], outputs["att_w"], outputs["duration"]
 
