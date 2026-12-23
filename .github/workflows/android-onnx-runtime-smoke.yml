@@ -1,0 +1,81 @@
+name: Android ONNX Runtime VITS smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-onnx-runtime-smoke.yml'
+      - 'app/build.gradle.kts'
+      - 'app/src/androidTest/**'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  android-cpu-inference:
+    name: Run exported VITS graph on Android emulator CPU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.1'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools,platforms;android-37.2,build-tools;36.0.0,emulator'
+
+      - name: Download the exact tiny VITS graph from successful research run #57
+        uses: actions/download-artifact@v4
+        with:
+          name: pytorch-scalar-cpu-runtime-audit
+          repository: ${{ github.repository }}
+          run-id: 51200226351
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: downloaded-vits-artifact
+
+      - name: Stage graph as instrumentation-test asset and record checksum
+        run: |
+          test -s downloaded-vits-artifact/tiny-vits.onnx
+          mkdir -p app/src/androidTest/assets
+          cp downloaded-vits-artifact/tiny-vits.onnx app/src/androidTest/assets/tiny-vits.onnx
+          sha256sum app/src/androidTest/assets/tiny-vits.onnx | tee tiny-vits-android-test.sha256
+
+      - name: Confirm Android test APK compiles
+        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Run ONNX Runtime CPU inference on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
+
+      - name: Upload Android smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-onnx-runtime-vits-smoke
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            tiny-vits-android-test.sha256
+          if-no-files-found: warn
+          retention-days: 30
