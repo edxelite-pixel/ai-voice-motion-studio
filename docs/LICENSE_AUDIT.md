@@ -55,10 +55,10 @@ The CI build must capture the resolved runtime dependency graph before the app i
 
 ## Explicitly blocked / not yet approved
 
-- **Kokoro-82M:** model card identifies Apache-2.0 weights but also discloses CC-BY training-data sources. Under the current strict policy, do not ship it until provenance and attribution compatibility have been separately resolved.
+- **Kokoro-82M:** model card identifies Apache-2.0 weights and CC-BY training-data sources. CC-BY is now potentially acceptable with attribution; exact corpus provenance, source licence versions, model rights and the complete runtime/frontend dependency chain still need verification.
 - **sherpa-onnx:** Apache-2.0 runtime is promising, but runtime approval does not approve a model, lexicon, voice pack or training dataset.
 - **English lexicon:** source-data provenance for the lexicon used by the old reference project is unresolved. Do not copy it into this native project.
-- **Hindi G2P / lexicons:** only original project-authored code or clearly MIT/Apache data may be added. Audit each source independently.
+- **Hindi G2P / lexicons:** original project-authored code or MIT/Apache/BSD/CC-BY data may be considered, provided the exact source and attribution obligations are verified. Audit each source independently.
 - **Lip-sync models:** no model or supporting weights are approved yet. Audit every model and pre/post-processing component separately.
 
 ## Release gate
@@ -69,6 +69,10 @@ Before any public or commercial release:
 3. Check model weights, voice data, tokenizer, lexicons, G2P data and training-data disclosures independently.
 4. Add a third-party notices / credits screen and include required license files in the distribution.
 5. Re-run the audit whenever a version changes.
+
+### Policy update supersedes earlier candidate decisions
+
+This commercial policy update supersedes any older candidate-table conclusion that rejected an asset solely because its training audio, dataset or model weights were CC-BY-3.0/4.0. Such candidates are now **eligible for re-review**, not automatically approved. Verify the exact CC-BY licence version, attribution and modification notices, dataset provenance, model-weight rights, speaker/voice rights, and redistribution permissions. Earlier technical findings and unrelated blockers (for example GPL/LGPL dependencies, missing provenance, model size, or lack of Android proof) remain in force. Likewise, earlier MPL-2.0 objections must be re-evaluated under the accepted file-level source obligations.
 
 This is a technical inventory, not a legal opinion or guarantee against all licensing claims.
 
@@ -90,7 +94,7 @@ No candidate in this review has yet passed every project requirement at once: ve
 
 Do not select a model solely because its Hugging Face license field says apache-2.0. A model's declared license does not automatically clear the datasets, preset voices, phonemizer, tokenizer, normalizer or runtime dependencies used with it.
 
-Next action: continue looking for a Hindi/English model with explicit MIT/Apache-only data and voice provenance, or evaluate a deliberately authored/licensed dataset and model path. Until then, keep the synthesis button disabled.
+Next action: re-screen promising Hindi/English candidates under the expanded policy, prioritizing CC-BY candidates with clear provenance and practical Android CPU requirements. Until a complete model/runtime/frontend chain is approved and tested, keep the production neural synthesis path disabled.
 
 
 ## Personal voice / voice adaptation candidates checked on 2026-12-20
