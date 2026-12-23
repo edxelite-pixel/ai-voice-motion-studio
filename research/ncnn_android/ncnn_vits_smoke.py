@@ -21,8 +21,10 @@ MODEL = Path("tiny-vits.onnx")
 
 def main() -> None:
     export_and_check_onnx()
+    # VITS text tokens are int64. pnnx defaults inputshape to float32,
+    # which conflicts with the ONNX graph's integer token input.
     subprocess.run(
-        ["pnnx", str(MODEL), "inputshape=[2]", "inputshape2=[6]"],
+        ["pnnx", str(MODEL), "inputshape=[2]i64", "inputshape2=[6]i64"],
         check=True,
     )
     param = Path("tiny-vits.ncnn.param")
@@ -88,5 +90,5 @@ def main() -> None:
         "at token lengths 2 and 6; not a trained voice model or Android benchmark"
     )
 
-if __name__ == "__main__":
+if ___name__ == "__main__":
     main()
