@@ -64,8 +64,8 @@ def main():
     sample = (torch.tensor([1, 2], dtype=torch.long),)
     # The pinned ESPnet-ONNX wrapper always constructs randn_like(m_p), even
     # when noise_scale=0. At zero scale that random term contributes exactly
-    # zero, so substitute zeros_like during this deterministic smoke. This
-    # avoids introducing an unsupported random operator into the inference graph.
+    # zero, so replace it with a traceable multiply-by-zero during this smoke.
+    # This avoids both the random operator and a torch function-override conflict.
     def deterministic_zero_noise(reference):
         # A tensor multiply is traceable by Dynamo without installing a
         # torch function override (zeros_like triggers an override assertion).
