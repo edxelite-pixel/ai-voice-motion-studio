@@ -1,0 +1,48 @@
+name: ONNX Runtime Android AAR licence inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/onnxruntime-aar-audit.yml'
+      - 'research/android_onnx_runtime/**'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory-aar:
+    name: Inventory exact Android AAR and Maven metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Download exact ONNX Runtime Android AAR and POM
+        run: |
+          set -euo pipefail
+          base="https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.32.0"
+          curl --fail --location --retry 3 "$base/onnxruntime-android-1.32.0.aar" -o onnxruntime-android-1.32.0.aar
+          curl --fail --location --retry 3 "$base/onnxruntime-android-1.32.0.pom" -o onnxruntime-android-1.32.0.pom
+          test -s onnxruntime-android-1.32.0.aar
+          test -s onnxruntime-android-1.32.0.pom
+
+      - name: Generate content and notice inventory
+        run: |
+          python3 research/android_onnx_runtime/audit_aar.py \
+            --aar onnxruntime-android-1.32.0.aar \
+            --pom onnxruntime-android-1.32.0.pom \
+            --output onnxruntime-android-aar-inventory.md
+
+      - name: Upload audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: onnxruntime-android-aar-inventory
+          path: |
+            onnxruntime-android-aar-inventory.md
+            onnxruntime-android-1.32.0.aar
+            onnxruntime-android-1.32.0.pom
+          if-no-files-found: error
+          retention-days: 30
