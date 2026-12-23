@@ -33,6 +33,7 @@ jobs:
           HF_HUB_DISABLE_PROGRESS_BARS: "1"
         run: |
           hf download prakharkhatri/dvitts-nano \
+            --revision b8a594ea514ff44cadb5342986c68b1eac6e22ed \
             --local-dir dvitts-phone-model \
             --exclude "*.gguf" \
             --exclude "wm_fp32.onnx" \
@@ -43,7 +44,7 @@ jobs:
           python - <<'PY'
           import hashlib, json, pathlib, zipfile
           root = pathlib.Path("dvitts-phone-model").resolve()
-          report = ["DviTTS-Nano official phone-only package audit", "Repository: prakharkhatri/dvitts-nano", "Snapshot: current main at download time", ""]
+          report = ["DviTTS-Nano official phone-only package audit", "Repository: prakharkhatri/dvitts-nano", "Pinned Hugging Face revision: b8a594ea514ff44cadb5342986c68b1eac6e22ed", ""]
           errors = []
 
           def sha256_file(path):
