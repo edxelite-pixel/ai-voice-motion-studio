@@ -35,7 +35,11 @@ class TupleOutputWrapper(torch.nn.Module):
         self.model = model
 
     def forward(self, text):
-        outputs = self.model(text)
+        # Keep the output sequence length symbolic and tied to the text length.
+        # The stochastic duration predictor creates a data-dependent output size,
+        # which this ExecuTorch export smoke intentionally tests separately.
+        durations = torch.ones_like(text, dtype=torch.float32)
+        outputs = self.model(text, durations=durations)
         return outputs["wav"], outputs["att_w"], outputs["duration"]
 
 
@@ -50,7 +54,7 @@ def main():
         noise_scale=0.0,
         noise_scale_dur=0.0,
         max_seq_len=64,
-        predict_duration=True,
+        predict_duration=False,
     ).eval()
     wrapper = TupleOutputWrapper(vits_wrapper).eval()
 
