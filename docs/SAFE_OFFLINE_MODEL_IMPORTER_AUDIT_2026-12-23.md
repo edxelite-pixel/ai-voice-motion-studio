@@ -22,26 +22,32 @@ The helper is not wired into the app UI or production TTS engine. It provides a 
 2. Enforces archive byte, expanded byte, and entry-count limits.
 3. Extracts into a temporary staging directory.
 4. Rejects absolute paths, drive paths, NUL bytes, dot segments, duplicate paths, and canonical paths escaping staging.
-5. Verifies each publisher-manifest MD5 before activation.
+5. Verifies publisher-manifest MD5 values before activation.
 6. Preserves the current active model until the candidate passes verification; uses a backup/rollback path for activation.
-7. Leaves the existing production system-TTS path untouched.
+7. Validates the DviTTS-Nano package layout: config, manifest, tokenizer, text map, constants, voice index, at least one voice embedding, and config-declared ONNX graphs for s1/mf/dec/wm/vad.
+8. Requires manifest checksum coverage for required assets (excluding config.json and manifest.json themselves).
+9. Leaves the existing production system-TTS path untouched.
 
 Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelInstallerTest.kt` with tests for:
-- Successful verified install and replacement.
+- Successful verified install and replacement using a synthetic DviTTS-style package (10 manifest-covered assets).
 - Wrong archive SHA-256 preserving the existing model.
 - ZIP path traversal rejection preserving the existing model.
 - Manifest checksum mismatch preserving the existing model.
+- Required DviTTS package layout and config graph declarations.
 
 ## CI status
 
 - Initial Android build run #110 (`51274773144`) failed during Kotlin compilation because the NUL-byte check used an invalid escaped character literal. This was a code error in the new helper, not an Android SDK/setup failure.
-- The NUL check was changed to a code-point check; manifest whitespace parsing and rollback handling were corrected.
-- Run #114 (`51275062665`) completed **failed** at Kotlin test compilation. The new test class used deprecated `createTempDir()`, which the project's Kotlin compiler treats as an error; Android SDK/JDK/Gradle setup all succeeded. Replaced it with `Files.createTempDirectory(...).toFile()` in commit `5f81794bc2931807775d17f9ac0f84b149873934`. Android build run #115 (`51278655607`) is now in progress. Do not call this helper build-tested until #115 completes green.
+- Run #114 (`51275062665`) failed at Kotlin test compilation because the new test class used deprecated `createTempDir()`; replaced with `Files.createTempDirectory(...).toFile()`.
+- Run #115 (`51278655607`) passed the Android lint/debug APK workflow.
+- Subsequent model-specific validation commits added DviTTS asset/layout checks, manifest coverage checks, config-file-map parsing correction, and synthetic package tests.
+- **Latest run #119 (`51279153085`) completed successfully.** All steps passed, including Android lint and debug APK assembly, runtime dependency report capture, and artifact upload. Job: `158402285154`.
+- This green CI validates compilation and the synthetic unit-test package. It does **not** prove compatibility with the real upstream model archive.
 
 ## Boundaries / next steps
 
 - Do not connect this helper to production UI yet.
-- Before testing a real DviTTS archive, confirm the exact package SHA-256 and the real manifest structure against the approved artifact.
-- Strengthen model-specific required-file validation; generic manifest verification alone is not sufficient to guarantee a usable DviTTS model.
+- The actual upstream model archive and its exact SHA-256/manifest/config must still be fetched and compared against these checks. A synthetic package is not a substitute.
+- If the real package has a legitimate optional/conditional asset layout, adjust the allowlist only after inspecting the pinned upstream runner/config; do not weaken checks speculatively.
 - Complete the model/voice asset redistribution review and exact ONNX Runtime native SBOM/licence review before any public distribution.
-- After CI passes, test the import helper with a small synthetic archive in CI; then use the real model package only in a separate research app and run airplane-mode synthesis on the user's phone.
+- Next bounded step: inspect the pinned upstream Android loader and model config/package metadata, then obtain the exact phone-only archive and validate it in an isolated test. Keep production TTS unchanged.
