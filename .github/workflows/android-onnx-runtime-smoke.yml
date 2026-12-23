@@ -71,7 +71,20 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
+          script: |
+            for attempt in 1 2 3; do
+              echo "Android ONNX instrumentation attempt ${attempt}/3"
+              if gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest; then
+                exit 0
+              fi
+              if [ "${attempt}" -lt 3 ]; then
+                delay=$((attempt * 20))
+                echo "Gradle run failed; waiting ${delay}s before retry (covers transient Maven Central rate limits)."
+                sleep "${delay}"
+              fi
+            done
+            echo "Android ONNX instrumentation failed after 3 attempts."
+            exit 1
 
       - name: Upload Android smoke-test evidence
         if: always()
