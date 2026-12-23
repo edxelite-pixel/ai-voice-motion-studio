@@ -572,3 +572,11 @@ The installed Android TTS provider and its voices are third-party components gov
 - This is **Python binding compilation only**; it is not yet a successful `import torch`. The next CI step now builds the thin `torch._C` extension and runs a Python import/tensor/autograd smoke test. That new step is committed but its run has not yet been verified.
 - Remaining feasibility gates after import: execute the pinned patched ESPnet VITS model forward/backward in Python; audit the complete build/runtime dependency and licence closure (including OpenBLAS, libgfortran, Python dependencies and notices); measure realistic training throughput and peak memory. If those pass, separately test ONNX export and Android ARM64 inference, audio quality and device performance.
 - No Android app source changed and no APK was built. The PyTorch route remains experimental and is not approved for shipping.
+
+### Offline-first / upstream-owner independence checkpoint (2026-12-23)
+
+- Added `docs/OFFLINE_FIRST_OWNER_INDEPENDENT_MODEL_PLAN_2026-12-23.md`. It records the required local model-import, archive/hash/manifest verification, app-private atomic install, airplane-mode acceptance, dependency provenance, and recovery behaviour if an upstream API, repository, or download host disappears.
+- Key distinction: local DviTTS inference does not depend on an inference API once the model is present. Losing the upstream download link affects future acquisition, not already-installed model files. A project-controlled redistribution mirror is permitted only after model/voice redistribution rights are confirmed; a Git mirror is not a licence grant.
+- DviTTS-Nano has passed package integrity checks and the user's Samsung SM-S928B Hindi/English phone test, but this is not production integration or universal Android support.
+- Production app remains unchanged and continues to use the installed Android TTS provider. Do not add DviTTS or ONNX Runtime to production until model/voice asset rights, attribution and exact ONNX Runtime native SBOM/source obligations are cleared.
+- Next step: complete the asset-level model/voice redistribution review and exact ONNX Runtime native component inventory; then prototype local document-picker import and airplane-mode inference in the isolated research app.
