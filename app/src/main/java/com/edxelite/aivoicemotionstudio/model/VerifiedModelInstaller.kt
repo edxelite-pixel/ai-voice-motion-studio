@@ -167,11 +167,11 @@ object VerifiedModelInstaller {
         }
         return root
     }
-
+            """"((?:\\.|[^"\\])+)"\s*:\s*\{([^{}]*)}""",
     /** Supports the publisher manifest shape: { "path": { "md5": "...", "laptop_only": true } }. */
     private fun verifyManifest(root: File): Int {
-        val manifestFile = File(root, "manifest.json")
-        val json = manifestFile.readText(Charsets.UTF_8)
+        val md5Pattern = Regex(""""md5"\s*:\s*"([0-9a-fA-F]{32})"""")
+        val laptopPattern = Regex(""""laptop_only"\s*:\s*true""")
         val entryPattern = Regex(
             """"((?:\\.|[^"\\])+)"\\s*:\\s*\\{([^{}]*)}""",
             setOf(RegexOption.DOT_MATCHES_ALL)
