@@ -49,6 +49,7 @@ object VerifiedModelInstaller {
         val staging = File(parent, ".model-$token.staging")
         val backup = File(parent, ".model-$token.backup")
 
+        var activated = false
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var archiveBytes = 0L
@@ -120,18 +121,23 @@ object VerifiedModelInstaller {
                 require(targetDirectory.renameTo(backup)) { "Could not preserve the existing model." }
             }
             if (!modelRoot.renameTo(targetDirectory)) {
-                if (backup.exists()) backup.renameTo(targetDirectory)
+                if (backup.exists() && !backup.renameTo(targetDirectory)) {
+                    error("Could not activate the verified model; the previous model is preserved at ${backup.absolutePath}.")
+                }
                 error("Could not activate the verified model.")
             }
+            activated = true
             backup.deleteRecursively()
             return Result(targetDirectory, actualSha, verified)
         } catch (error: Throwable) {
-            if (!targetDirectory.exists() && backup.exists()) backup.renameTo(targetDirectory)
+            if (!targetDirectory.exists() && backup.exists() && !backup.renameTo(targetDirectory)) {
+                throw IllegalStateException("Install failed and the previous model backup remains at ${backup.absolutePath}.", error)
+            }
             throw error
         } finally {
             archive.delete()
             staging.deleteRecursively()
-            backup.deleteRecursively()
+            if (activated) backup.deleteRecursively()
         }
     }
 
@@ -140,7 +146,7 @@ object VerifiedModelInstaller {
         require(!raw.startsWith("/") && !raw.startsWith("\\") && !raw.contains(':')) {
             "Model archive contains an absolute path."
         }
-        require(!raw.contains('\\u0000')) { "Model archive contains an invalid path." }
+        require(raw.none { it.code == 0 }) { "Model archive contains an invalid path." }
         val normalized = raw.replace('\\', '/').trimEnd('/')
         val parts = normalized.split('/')
         require(parts.none { it.isEmpty() || it == "." || it == ".." }) {
