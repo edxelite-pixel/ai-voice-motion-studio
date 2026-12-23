@@ -27,7 +27,7 @@ class VerifiedModelInstallerTest {
                 ByteArrayInputStream(archive), old, sha
             )
 
-            assertEquals(10, result.verifiedFiles)
+            assertEquals(11, result.verifiedFiles)
             assertTrue(File(old, "config.json").isFile)
             assertTrue(File(old, "s1.onnx").readText() == "approved model bytes")
             assertFalse(File(old, "old.txt").exists())
@@ -101,6 +101,7 @@ class VerifiedModelInstallerTest {
         val assets = linkedMapOf(
             "tokenizer.json" to """{"version":"1.0"}""",
             "text_map.json" to """{"keep":[1],"fb":{}}""",
+            "frontend_numwords.json" to """{"en":{},"hi":{}}""",
             "consts.npz" to "synthetic constants",
             "voices/index.json" to """{"ananya":{"lang":"hi"}}""",
             "voices/ananya.npz" to "synthetic voice",
