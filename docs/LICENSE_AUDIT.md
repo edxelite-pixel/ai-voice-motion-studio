@@ -419,18 +419,20 @@ A new technically relevant candidate was found: Prakhar Khatri's DviTTS-Nano.
 - Model card describes English plus six Indian languages: Hindi, Marathi, Bengali, Punjabi, Gujarati and Odia.
 - Model is a 110M-parameter distilled stage-1 model, one-step stage 2, and 21M decoder. The phone ONNX subset is approximately 351 MB; the model card identifies a 23 MB 8-bit decoder for phones.
 - The author publishes a Kotlin Android library/demo using ONNX Runtime for Android. The Android project is structured as a pure Kotlin/JVM core, an Android AAR wrapper and a Compose demo. The declared Android module uses ONNX Runtime Android 1.32.0; minimum SDK 26; demo ABI filter arm64-v8a.
-- Author-reported Snapdragon 8 Gen 3 results: real-time factor 0.58 and peak memory 753 MB on the model card's phone build. The first audio of a sentence takes about 3 seconds; no streaming and no emotion/style control.
+- The Hugging Face model card reports Snapdragon 8 Gen 3 CPU RTF 0.58 and 753 MB peak memory; the upstream GitHub README currently reports RTF 0.61 and 877 MB. Treat the benchmark discrepancy as unresolved and measure on our own target phone. First audio takes about 3 seconds; there is no streaming or emotion/style control.
 - Nano has 18 preset voices only; it does not clone a new voice from user recordings. The larger DviTTS model is the route for 3–10 second reference-audio voice cloning, but is a different, larger GPU-oriented model.
-- Every output carries an inaudible AudioSeal watermark by default.
+- Every output carries an inaudible AudioSeal watermark by default; preserve the watermark in any feasibility prototype.
 - These are maintainer-reported benchmarks and code descriptions, not tests performed on our target devices.
 
 ### Licence and provenance blockers
 
 - The repository/model card labels the code and weights Apache-2.0.
 - The same model card explicitly discloses training data under CC-BY-4.0: Emilia-YODAS English subset, LibriTTS/LibriTTS-R, VCTK, and AI4Bharat Rasa, IndicVoices-R and IndicVoices training split. Preset voice speakers are from Rasa, IndicVoices-R and LibriTTS-R, also CC-BY-4.0. This falls outside our current strict MIT/Apache/BSD-only third-party asset policy.
-- The published Python text frontend uses `num2words` LGPL-2.1 unmodified and `indic-numtowords` MIT. This is a blocker for that Python frontend as packaged. The Android Kotlin port appears to be a separate line-by-line implementation; its full runtime dependency closure and any equivalent number-normalization code still need source-level audit. Do not claim the Android AAR is clear based only on the Gradle snippets reviewed.
+- The published Python text frontend uses `num2words` LGPL-2.1 unmodified and `indic-numtowords` MIT. Do not ship that Python frontend. The inspected Android Kotlin port is a separate line-by-line implementation: `NumWords.kt` states that English cardinal rules are written independently and Hindi/Indic tables are built from `indic-numtowords` 1.1.0 (MIT). This is promising but still requires a full source/data audit and attribution check; it is not a reason to include the LGPL Python package.
 - The base Fun-CosyVoice3 model is identified as Apache-2.0, AudioSeal MIT and Silero VAD MIT, but this does not remove the CC-BY training-data provenance or LGPL Python frontend issues.
-- No independent model-weight lineage/redistribution rights statement beyond the model card has been obtained.
+- The Android library depends on `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`, the same AAR currently under our separate native-component/MPL audit. The Android Kotlin module declares that runtime directly; the core module has it as compileOnly. The demo adds Compose/AndroidX/coroutines dependencies which need their own resolved-version inventory if we reuse the demo UI.
+- The inspected Kotlin source files include `DviTTS.kt`, `Frontend.kt`, `NumWords.kt`, `Tokenizer.kt`, `Io.kt`, and `DviTTSAndroid.kt`; no Python runtime is required by the Android library. A complete build/test of the exact pinned upstream commit and a file-level review are still needed.
+- The model card declares Apache-2.0 for the model package and identifies CC-BY-4.0 training corpora and preset-voice sources. Keep the exact model revision/hash and all CC-BY attribution details with any redistributed weights/voices. No separate written author clarification has been obtained.
 
 ### Decision
 
