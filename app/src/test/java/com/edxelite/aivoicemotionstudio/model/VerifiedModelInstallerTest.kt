@@ -7,6 +7,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -14,7 +15,7 @@ import java.util.zip.ZipOutputStream
 class VerifiedModelInstallerTest {
     @Test
     fun installsVerifiedArchiveAndReplacesOldModel() {
-        val root = createTempDir(prefix = "model-installer-")
+        val root = Files.createTempDirectory("model-installer-").toFile()
         try {
             val old = File(root, "active")
             old.mkdirs()
@@ -37,7 +38,7 @@ class VerifiedModelInstallerTest {
 
     @Test
     fun rejectsWrongArchiveHashAndPreservesExistingModel() {
-        val root = createTempDir(prefix = "model-installer-")
+        val root = Files.createTempDirectory("model-installer-").toFile()
         try {
             val old = File(root, "active")
             old.mkdirs()
@@ -55,7 +56,7 @@ class VerifiedModelInstallerTest {
 
     @Test
     fun rejectsZipSlipAndPreservesExistingModel() {
-        val root = createTempDir(prefix = "model-installer-")
+        val root = Files.createTempDirectory("model-installer-").toFile()
         try {
             val old = File(root, "active")
             old.mkdirs()
@@ -75,7 +76,7 @@ class VerifiedModelInstallerTest {
 
     @Test
     fun rejectsCorruptManifestAndPreservesExistingModel() {
-        val root = createTempDir(prefix = "model-installer-")
+        val root = Files.createTempDirectory("model-installer-").toFile()
         try {
             val old = File(root, "active")
             old.mkdirs()
