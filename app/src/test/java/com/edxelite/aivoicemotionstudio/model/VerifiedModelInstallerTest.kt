@@ -3,10 +3,12 @@ package com.edxelite.aivoicemotionstudio.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -92,6 +94,32 @@ class VerifiedModelInstallerTest {
 
             assertTrue(error != null)
             assertEquals("working model", File(old, "keep.txt").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun installsRealPhoneOnlyPackageWhenArchiveIsProvided() {
+        val archivePath = System.getenv("DVITTS_MODEL_ARCHIVE")
+        val expectedSha = System.getenv("DVITTS_MODEL_SHA256")
+        assumeTrue("Real model archive is supplied only by the dedicated CI audit job.", !archivePath.isNullOrBlank() && !expectedSha.isNullOrBlank())
+
+        val archive = File(requireNotNull(archivePath))
+        assertTrue("Downloaded real model archive is missing.", archive.isFile)
+        val root = Files.createTempDirectory("real-dvitts-installer-").toFile()
+        try {
+            val target = File(root, "active-model")
+            val result = FileInputStream(archive).use { input ->
+                VerifiedModelInstaller.install(input, target, requireNotNull(expectedSha))
+            }
+
+            assertEquals(expectedSha!!.lowercase(), result.archiveSha256)
+            assertTrue(result.verifiedFiles > 10)
+            assertTrue(File(target, "config.json").isFile)
+            assertTrue(File(target, "manifest.json").isFile)
+            assertTrue(File(target, "frontend_numwords.json").isFile)
+            assertTrue(File(target, "voices/index.json").isFile)
         } finally {
             root.deleteRecursively()
         }
