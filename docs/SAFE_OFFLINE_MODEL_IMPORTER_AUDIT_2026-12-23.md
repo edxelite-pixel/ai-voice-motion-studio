@@ -100,3 +100,13 @@ Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelIns
 - The repeatable archive hash is now pinned for this exact model revision: 214,072,079 bytes; SHA-256 cf639350a59f88aadee224a6954ef49468f43fce485a2da91edc6c9f8b9e3389. Run 51300014663 passed that explicit pin check and reran the real Kotlin installer test. This is a locally repacked ZIP hash, not an upstream-hosted ZIP hash.
 - Still outstanding: Android ONNX Runtime session loading/execution on a physical phone with this exact model, offline end-to-end speech generation, model/voice asset redistribution rights, and exact ONNX Runtime native SBOM/licence closure.
 - Keep the installer and runtime isolated from production UI/TTS until those separate gates pass.
+
+## Isolated real-model Android probe APK built — 2026-12-23
+
+- Added an isolated research APK that imports a user-selected ZIP using a research copy of the verified Kotlin installer, then uses ONNX Runtime Android 1.32.0 to create sessions for the five real config-declared DviTTS graphs.
+- The probe executes a small CPU inference through the real Silero VAD graph and checks that its two outputs contain finite values. S1, MF, decoder and waveform are session-load tested only; this does not yet run the complete speech synthesis pipeline.
+- Successful build workflow: 51307464720, commit e51c91cd940ffa901f8323af84683b0734522640. All build, APK staging and artifact upload steps passed.
+- APK artifact: android-dvitts-real-model-probe, artifact ID 17649744697. The artifact contains the APK, its SHA-256 sidecar and the phone-test README; no model binaries are included.
+- APK file size: 151,964,195 bytes. APK SHA-256: fa7580041689ca6778840ee1d087976b937e57338c9eb981a13bf481dd1659e6.
+- The phone probe computes SHA-256 of the selected archive during copy, then the installer verifies the publisher manifest and required package layout. The user must select a ZIP made from the official reviewed Hugging Face snapshot revision 64d8dc359770a59ec46cbc1a1d2e19390119330f. The app does not fetch or upload model binaries.
+- Remaining: install and run this APK on the physical Android phone with the exact model package; capture session-load and VAD results; then build/validate the complete DviTTS synthesis path. Model/voice redistribution rights and ONNX Runtime native SBOM/licence closure remain open. Production app remains unchanged.
