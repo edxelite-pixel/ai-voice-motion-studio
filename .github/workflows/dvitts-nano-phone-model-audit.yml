@@ -181,6 +181,21 @@ jobs:
                   with path.open("rb") as source, z.open(info, "w", force_zip64=True) as target:
                       shutil.copyfileobj(source, target, length=1024 * 1024)
           digest = sha256_file(package)
+          # Reproducibility pin for the currently reviewed upstream model revision.
+          # When intentionally adopting a new upstream revision, review its package
+          # diff and add its newly verified deterministic hash here.
+          known_revision_hashes = {
+              "64d8dc359770a59ec46cbc1a1d2e19390119330f":
+                  "cf639350a59f88aadee224a6954ef49468f43fce485a2da91edc6c9f8b9e3389"
+          }
+          expected_digest = known_revision_hashes.get(__import__("os").environ["MODEL_REVISION"])
+          if expected_digest and digest != expected_digest:
+              errors.append(
+                  f"Reproducibility pin mismatch for revision {__import__('os').environ['MODEL_REVISION']}: "
+                  f"expected {expected_digest}, got {digest}"
+              )
+          elif expected_digest:
+              report.append("Reproducibility pin check: PASS")
           pathlib.Path("phone-package-sha256.txt").write_text(
               f"{digest}  {package.name}\\n", encoding="utf-8")
           report += ["", f"Repacked ZIP bytes: {package.stat().st_size}",
