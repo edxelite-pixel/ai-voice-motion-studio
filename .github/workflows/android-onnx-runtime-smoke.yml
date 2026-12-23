@@ -18,6 +18,8 @@ jobs:
     name: Run exported VITS graph on Android emulator CPU
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
 
     steps:
       - name: Check out source
