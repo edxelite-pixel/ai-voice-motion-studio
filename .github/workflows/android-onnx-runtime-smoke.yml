@@ -1,4 +1,4 @@
-name: Android ONNX Runtime VITS smoke
+name: Android ONNX Runtime physical-device smoke APK
 
 on:
   workflow_dispatch:
@@ -6,20 +6,18 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/android-onnx-runtime-smoke.yml'
-      - 'app/build.gradle.kts'
-      - 'app/src/androidTest/**'
+      - 'settings.gradle.kts'
+      - 'research/android-onnx-smoke-app/**'
 
 permissions:
   contents: read
   actions: read
 
 jobs:
-  android-cpu-inference:
-    name: Run exported VITS graph on Android emulator CPU
+  build-physical-device-smoke-apk:
+    name: Build isolated ONNX test APK for a real Android phone
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    env:
-      ANDROID_I_WANT_MY_TCG: 'yes'
+    timeout-minutes: 30
 
     steps:
       - name: Check out source
@@ -39,7 +37,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools emulator'
+          packages: 'platform-tools'
 
       - name: Install Android 17 QPR2 SDK
         run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
@@ -53,34 +51,32 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: downloaded-vits-artifact
 
-      - name: Stage graph as instrumentation-test asset and record checksum
+      - name: Stage graph in isolated test APK and record checksum
         run: |
           test -s downloaded-vits-artifact/tiny-vits.onnx
-          mkdir -p app/src/androidTest/assets
-          cp downloaded-vits-artifact/tiny-vits.onnx app/src/androidTest/assets/tiny-vits.onnx
-          sha256sum app/src/androidTest/assets/tiny-vits.onnx | tee tiny-vits-android-test.sha256
+          mkdir -p research/android-onnx-smoke-app/src/main/assets
+          cp downloaded-vits-artifact/tiny-vits.onnx research/android-onnx-smoke-app/src/main/assets/tiny-vits.onnx
+          sha256sum research/android-onnx-smoke-app/src/main/assets/tiny-vits.onnx | tee tiny-vits-physical-device.sha256
 
-      - name: Confirm Android test APK compiles
-        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Build isolated physical-device test APK
+        run: gradle --no-daemon --stacktrace :android-onnx-smoke:assembleDebug
 
-      - name: Run ONNX Runtime CPU inference on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          script: bash .github/scripts/run-android-onnx-smoke.sh
+      - name: Stage APK with stable filename
+        run: |
+          apk="$(find research/android-onnx-smoke-app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          cp "$apk" android-onnx-smoke-app-debug.apk
+          test -s android-onnx-smoke-app-debug.apk
+          sha256sum android-onnx-smoke-app-debug.apk | tee android-onnx-smoke-app-debug.apk.sha256
 
-      - name: Upload Android smoke-test evidence
-        if: always()
+      - name: Upload physical-device test package
         uses: actions/upload-artifact@v4
         with:
-          name: android-onnx-runtime-vits-smoke
+          name: android-onnx-physical-device-smoke
           path: |
-            app/build/reports/androidTests/
-            app/build/outputs/androidTest-results/
-            tiny-vits-android-test.sha256
-          if-no-files-found: warn
+            android-onnx-smoke-app-debug.apk
+            android-onnx-smoke-app-debug.apk.sha256
+            tiny-vits-physical-device.sha256
+            research/android-onnx-smoke-app/README.md
+          if-no-files-found: error
           retention-days: 30
