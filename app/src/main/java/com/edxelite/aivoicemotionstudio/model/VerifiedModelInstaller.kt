@@ -186,10 +186,10 @@ object VerifiedModelInstaller {
         required += voiceFiles.map { "voices/${it.name}" }
 
         val config = File(root, "config.json").readText(Charsets.UTF_8)
-        val filesObject = Regex(""""files"\\s*:\\s*\\{([^}]*)}""")
+        val filesObject = Regex(""""files"\s*:\s*\{([^}]*)}""")
             .find(config)?.groupValues?.get(1)
             ?: throw IllegalArgumentException("config.json is missing its files object.")
-        val declared = Regex(""""([a-zA-Z0-9_]+)"\\s*:\\s*"([^"]+)"""")
+        val declared = Regex(""""([a-zA-Z0-9_]+)"\s*:\s*"([^"]+)"""")
             .findAll(filesObject)
             .associate { it.groupValues[1] to it.groupValues[2] }
         for (key in listOf("s1", "mf", "dec", "wm", "vad")) {
