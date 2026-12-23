@@ -52,7 +52,7 @@ jobs:
       - name: Verify real package manifest, config, required assets and build package hash
         run: |
           python - <<'PY'
-          import hashlib, json, pathlib, zipfile
+          import hashlib, json, pathlib, shutil, zipfile
           root = pathlib.Path("dvitts-phone-model").resolve()
           report = ["DviTTS-Nano official phone-only package audit", "Repository: prakharkhatri/dvitts-nano", "Pinned Hugging Face revision: " + __import__("os").environ["MODEL_REVISION"], ""]
           errors = []
@@ -166,11 +166,21 @@ jobs:
           if excluded:
               errors.append("Phone-only download still contains excluded laptop-only files")
 
-          # Create a reproducible package archive for a stable SHA-256 record.
+          # Create a reproducible archive: sorted paths, fixed DOS timestamp,
+          # fixed Unix file mode, and explicit compression settings.
           package = pathlib.Path("dvitts-nano-phone-only-audit.zip")
           with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
               for path in files:
-                  z.write(path, path.relative_to(root).as_posix())
+                  info = zipfile.ZipInfo(
+                      path.relative_to(root).as_posix(),
+                      date_time=(1980, 1, 1, 0, 0, 0),
+                  )
+                  info.create_system = 3
+                  info.external_attr = (0o100644 & 0xFFFF) << 16
+                  info.compress_type = zipfile.ZIP_DEFLATED
+                  info.compresslevel = 6
+                  with path.open("rb") as source, z.open(info, "w", force_zip64=True) as target:
+                      shutil.copyfileobj(source, target, length=1024 * 1024)
           digest = sha256_file(package)
           pathlib.Path("phone-package-sha256.txt").write_text(
               f"{digest}  {package.name}\\n", encoding="utf-8")
