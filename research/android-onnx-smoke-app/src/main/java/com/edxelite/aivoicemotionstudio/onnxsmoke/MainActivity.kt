@@ -6,15 +6,20 @@ import ai.onnxruntime.OrtSession
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.edxelite.aivoicemotionstudio.model.VerifiedModelInstaller
+import ai.dvitts.DviTTS
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -34,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var importButton: Button
     private lateinit var loadButton: Button
+    private lateinit var generateButton: Button
+    private lateinit var textInput: EditText
 
     private val modelDirectory: File
         get() = File(filesDir, "verified-dvitts-nano")
@@ -55,12 +62,25 @@ class MainActivity : Activity() {
             setOnClickListener { runRealModelProbe() }
         }
 
+        textInput = EditText(this).apply {
+            setText("नमस्ते, आप कैसे हैं?")
+            hint = "Hindi text to speak"
+            minLines = 2
+        }
+        generateButton = Button(this).apply {
+            text = "Generate Hindi speech (offline)"
+            isEnabled = modelDirectory.isDirectory
+            setOnClickListener { runSpeechGeneration() }
+        }
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP
             setPadding(24, 28, 24, 24)
             addView(importButton, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(loadButton, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(textInput, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(generateButton, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(status, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         setContentView(ScrollView(this).apply { addView(content) })
@@ -92,6 +112,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 importButton.isEnabled = true
                 loadButton.isEnabled = outcome.isSuccess
+                generateButton.isEnabled = outcome.isSuccess
                 status.text = outcome.fold(
                     onSuccess = { it },
                     onFailure = { error -> failureText("IMPORT", error) },
@@ -137,12 +158,14 @@ class MainActivity : Activity() {
     private fun runRealModelProbe() {
         importButton.isEnabled = false
         loadButton.isEnabled = false
+        generateButton.isEnabled = false
         status.text = "Real ONNX graphs load ho rahe hain; VAD inference bhi chalega..."
         executor.execute {
             val outcome = runCatching { executeRealModelProbe() }
             runOnUiThread {
                 importButton.isEnabled = true
                 loadButton.isEnabled = true
+                generateButton.isEnabled = true
                 status.text = outcome.fold(
                     onSuccess = { it },
                     onFailure = { error -> failureText("ONNX", error) },
@@ -199,6 +222,76 @@ class MainActivity : Activity() {
         val message = report.toString()
         Log.i("DviTTSRealAndroidProbe", message)
         return message
+    }
+
+    private fun runSpeechGeneration() {
+        val text = textInput.text.toString().trim()
+        if (text.isEmpty()) { status.text = "Pehle Hindi text likho."; return }
+        importButton.isEnabled = false
+        loadButton.isEnabled = false
+        generateButton.isEnabled = false
+        status.text = "DviTTS real speech generate kar raha hai; pehli baar model memory mein load hoga..."
+        executor.execute {
+            var engine: DviTTS? = null
+            val outcome = runCatching {
+                val started = SystemClock.elapsedRealtime()
+                engine = DviTTS(modelDirectory, threads = 4, watermark = true, trim = true, memMode = "all")
+                val voice = engine!!.index.entries.firstOrNull { it.value["lang"] == "hi" }?.key
+                    ?: engine!!.voices().firstOrNull()
+                    ?: error("No preset voice found in the imported model.")
+                val audio = engine!!.say(text, voice)
+                val elapsed = SystemClock.elapsedRealtime() - started
+                check(audio.isNotEmpty() && audio.any { it.isFinite() && it != 0f }) {
+                    "Speech output is empty or all-zero."
+                }
+                val output = File(filesDir, "dvitts-nano-probe.wav")
+                writeWav(output, audio, engine!!.sr)
+                playAudio(audio, engine!!.sr)
+                "PASS: real DviTTS speech generated and played on Android CPU.\n\nVoice: $voice\nSample rate: ${engine!!.sr} Hz mono\nAudio duration: %.2f seconds\nGeneration + model load: ${elapsed} ms\nWAV: ${output.absolutePath}".format(audio.size.toDouble() / engine!!.sr)
+            }
+            engine?.close()
+            runOnUiThread {
+                importButton.isEnabled = true
+                loadButton.isEnabled = true
+                generateButton.isEnabled = true
+                status.text = outcome.getOrElse { error -> failureText("SPEECH", error) }
+            }
+        }
+    }
+
+    private fun writeWav(file: File, samples: FloatArray, sampleRate: Int) {
+        val dataBytes = samples.size * 2
+        val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
+            .put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+            .putInt(sampleRate).putInt(sampleRate * 2).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(dataBytes)
+        FileOutputStream(file).use { out ->
+            out.write(header.array())
+            val pcm = java.nio.ByteBuffer.allocate(dataBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            for (sample in samples) pcm.putShort((sample.coerceIn(-1f, 1f) * 32767).toInt().toShort())
+            out.write(pcm.array())
+        }
+    }
+
+    private fun playAudio(samples: FloatArray, sampleRate: Int) {
+        val pcm = ShortArray(samples.size) { (samples[it].coerceIn(-1f, 1f) * 32767).toInt().toShort() }
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(maxOf(pcm.size * 2, 4096))
+            .setTransferMode(AudioTrack.MODE_STATIC).build()
+        try {
+            check(track.write(pcm, 0, pcm.size) >= 0) { "Android AudioTrack could not accept generated PCM." }
+            track.play()
+            Thread.sleep((pcm.size * 1000L / sampleRate).coerceAtLeast(1L) + 150L)
+            check(track.playbackHeadPosition > 0) { "AudioTrack did not start playback." }
+        } finally {
+            try { track.stop() } catch (_: IllegalStateException) {}
+            track.release()
+        }
     }
 
     private fun runVadInference(environment: OrtEnvironment, session: OrtSession) {
