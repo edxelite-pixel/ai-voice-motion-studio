@@ -229,12 +229,11 @@ object VerifiedModelInstaller {
             val file = File(root, relative).canonicalFile
             require(file.toPath().startsWith(root.canonicalFile.toPath())) { "Manifest contains an unsafe path." }
             val md5 = md5Pattern.find(metadata)?.groupValues?.get(1)
-            if (md5 == null) {
-                require(laptopPattern.containsMatchIn(metadata) && !file.exists()) {
-                    "Manifest entry is missing a valid MD5 checksum: $name"
-                }
-                continue
-            }
+            // The publisher's phone-only package intentionally omits laptop_only files.
+            // Their manifest entries still contain MD5 values; match upstream's rule:
+            // skip only when marked laptop_only and absent, but verify if the file exists.
+            if (laptopPattern.containsMatchIn(metadata) && !file.exists()) continue
+            require(md5 != null) { "Manifest entry is missing a valid MD5 checksum: $name" }
             require(file.isFile) { "Model file is missing: $name" }
             require(md5(file).equals(md5, ignoreCase = true)) { "Model file failed MD5 verification: $name" }
             checked += relative
