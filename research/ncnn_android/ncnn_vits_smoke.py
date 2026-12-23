@@ -68,6 +68,13 @@ def diagnose_onnx_graph() -> None:
 def main() -> None:
     export_and_check_onnx()
     diagnose_onnx_graph()
+    # Test real graph nodes independently before the full conversion. This is
+    # diagnostic only: node-level results do not replace end-to-end parity.
+    subprocess.run(
+        ["python", str(ROOT / "research/ncnn_android/pnnx_real_node_probe.py")],
+        check=True,
+        timeout=1800,
+    )
     # VITS text tokens are int64. Tell pnnx the real input dtype for both lengths.
     subprocess.run(
         ["pnnx", str(MODEL), "inputshape=[2]i64", "inputshape2=[6]i64"],
