@@ -122,7 +122,7 @@ def main():
         case_dir.mkdir(parents=True, exist_ok=True)
         model_path = case_dir / "probe.onnx"
         onnx.save(model, str(model_path))
-        command = ["pnnx", str(model_path), *shape_args]
+        command = ["pnnx", str(model_path.resolve()), *shape_args]
         try:
             result = subprocess.run(
                 command,
