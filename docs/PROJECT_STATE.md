@@ -608,3 +608,14 @@ The installed Android TTS provider and its voices are third-party components gov
 - Android build #123 (`51291502169`) passed on commit `484c1ab1e08159317b47aa81197c7a00cb11e212`, including lint, debug APK assembly, dependency report capture and artifact upload.
 - This is synthetic-package CI validation only. The real phone-only model ZIP/config/manifest has not yet been fetched and validated. The helper remains disconnected from production UI/TTS; production continues using the installed Android TTS provider.
 - Next: obtain and hash the exact phone-only archive, verify its real manifest/config/file layout, then continue asset redistribution and ONNX Runtime native SBOM/licence review. Do not integrate into production before those gates pass.
+
+
+### Real DviTTS-Nano phone-only package audit (2026-12-23)
+
+- Added a dedicated GitHub Actions workflow to download the official Hugging Face phone-only snapshot, resolve/pin the actual model revision, verify the publisher manifest and package layout, and produce a locally repacked ZIP SHA-256 without uploading or committing model binaries.
+- Successful run #4 (`51298100781`) pinned Hugging Face revision `64d8dc359770a59ec46cbc1a1d2e19390119330f`. Manifest MD5 mismatches: **0**; missing required files: **0**; required frontend/voice assets and config-declared ONNX graphs passed.
+- The three absent manifest entries were explicitly marked laptop-only: `dec_lite_fp32.onnx`, `s1_q8_0.gguf`, and `wm_fp32.onnx`. The phone-only exclusion check passed.
+- The locally repacked phone-only ZIP was 214,071,159 bytes with SHA-256 `0a02db793689d2623f483aad2c3d39411b2c0f86d854ee883cd5a25f8f057b03`. This is not an upstream-hosted ZIP hash; it identifies the workflow-generated archive.
+- Audit evidence artifact ID: `17647646109` (report/hash only; model binaries were not redistributed).
+- This validates real package structure and manifest integrity, but not yet actual Android ONNX inference with this exact snapshot, model/voice redistribution rights, or ONNX Runtime native SBOM/licence closure. The isolated helper remains disconnected from production UI/TTS; production still uses the installed Android TTS provider.
+- Next: use the exact pinned snapshot and ZIP hash for an isolated Android import + offline inference test, while separately resolving model/voice asset rights and the ONNX Runtime native component inventory. Do not integrate into production before those gates pass.
