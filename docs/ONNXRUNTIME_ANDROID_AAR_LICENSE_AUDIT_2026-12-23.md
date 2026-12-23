@@ -2,7 +2,7 @@
 
 ## Decision
 
-**Not approved for production redistribution yet.** The Android physical-device CPU inference smoke test passed, but the published AAR's POM and its embedded Java notice do not establish the licence of every native object linked into the shipped `.so` files. Keep ONNX Runtime in the isolated research test app only.
+**Technically promising; production redistribution remains on hold pending a complete native-component inventory.** The Android physical-device CPU inference smoke test passed. The project policy was revised on 2026-12-23 to accept MPL-2.0 for dependencies, provided covered source and modifications are made available and notices/source-access instructions are supplied. Therefore Eigen's MPL-2.0 notice is no longer, by itself, a reason to reject this AAR. However, the POM and embedded Java notice still do not establish the licence and exact version of every native object linked into the shipped `.so` files. Keep ONNX Runtime in the isolated research test app until that inventory and redistribution obligations are verified.
 
 ## Exact artifact inspected
 
