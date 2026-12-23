@@ -182,6 +182,32 @@ jobs:
           print("PASS: downloaded phone-only snapshot passed manifest MD5 and required-layout checks.")
           PY
 
+      - name: Set up JDK 17 for Android installer test
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle for Android installer test
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.1"
+
+      - name: Set up Android SDK for JVM unit-test configuration
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile SDK
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Exercise Kotlin installer with the actual downloaded phone-only archive
+        run: |
+          MODEL_SHA="$(cut -d' ' -f1 phone-package-sha256.txt)"
+          DVITTS_MODEL_ARCHIVE="$PWD/dvitts-nano-phone-only-audit.zip" \
+          DVITTS_MODEL_SHA256="$MODEL_SHA" \
+            gradle --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.edxelite.aivoicemotionstudio.model.VerifiedModelInstallerTest"
+
       - name: Upload audit evidence only (do not redistribute model binaries)
         if: always()
         uses: actions/upload-artifact@v4
