@@ -7,7 +7,8 @@ from collections import Counter
 from pathlib import Path
 
 import onnx
-from onnx import helper
+import numpy as np
+from onnx import helper, numpy_helper
 
 MODEL = Path("tiny-vits-inferred.onnx")
 ROOT = Path("pnnx-real-node-probe")
@@ -55,6 +56,8 @@ def main():
         "Each selected node is wrapped as a one-node ONNX graph with inferred input shapes.",
         "Multi-input shapes are passed as one PNNX inputshape profile; inputshape2 is reserved for alternate profiles.",
         "For isolated probes only, ONNX BOOL tensor ports are represented as int32 because PNNX rejects BOOL elem_type=9; production ONNX is unchanged.",
+        "For isolated GatherElements probes, the indices input is replaced with a zero-valued initializer to prevent PNNX/ORT from generating out-of-range random indices.",
+        "A GatherElements PASS therefore proves only constant-index node conversion, not dynamic-index runtime parity.",
         "This diagnoses node-level conversion; it does not prove full graph compatibility.",
         "Selected node counts: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())),
         "",
@@ -81,6 +84,34 @@ def main():
                 continue
             if input_name in initializers:
                 node_initializers.append(initializers[input_name])
+                continue
+            # PNNX's internal ORT execution can generate arbitrary values for
+            # runtime index inputs. GatherElements requires every index to be
+            # in range, so those random values make the diagnostic invalid
+            # before conversion is evaluated. Use safe zero indices in this
+            # isolated probe only; the production graph remains unchanged.
+            if node.op_type == "GatherElements" and input_name == node.input[1]:
+                value = info.get(input_name)
+                if value is None:
+                    unsupported_reason = f"missing inferred index metadata: {input_name}"
+                    break
+                shape = concrete_shape(value)
+                if shape is None:
+                    unsupported_reason = f"unknown index shape: {input_name}"
+                    break
+                elem_type = value.type.tensor_type.elem_type
+                if elem_type == onnx.TensorProto.INT64:
+                    index_dtype = np.int64
+                elif elem_type == onnx.TensorProto.INT32:
+                    index_dtype = np.int32
+                else:
+                    unsupported_reason = f"unsupported GatherElements index dtype: {elem_type}"
+                    break
+                node_initializers.append(
+                    numpy_helper.from_array(
+                        np.zeros(shape, dtype=index_dtype), name=input_name
+                    )
+                )
                 continue
             if input_name in seen_inputs:
                 continue
