@@ -36,7 +36,7 @@ Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelIns
 
 - Initial Android build run #110 (`51274773144`) failed during Kotlin compilation because the NUL-byte check used an invalid escaped character literal. This was a code error in the new helper, not an Android SDK/setup failure.
 - The NUL check was changed to a code-point check; manifest whitespace parsing and rollback handling were corrected.
-- The corrected source is in Android build run #114 (`51275062665`), currently in progress at the time of this note. Do not call this helper build-tested until that run completes with a green conclusion.
+- Run #114 (`51275062665`) completed **failed** at Kotlin test compilation. The new test class used deprecated `createTempDir()`, which the project's Kotlin compiler treats as an error; Android SDK/JDK/Gradle setup all succeeded. Replaced it with `Files.createTempDirectory(...).toFile()` in commit `5f81794bc2931807775d17f9ac0f84b149873934`. Android build run #115 (`51278655607`) is now in progress. Do not call this helper build-tested until #115 completes green.
 
 ## Boundaries / next steps
 
