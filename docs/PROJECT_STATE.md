@@ -580,3 +580,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - DviTTS-Nano has passed package integrity checks and the user's Samsung SM-S928B Hindi/English phone test, but this is not production integration or universal Android support.
 - Production app remains unchanged and continues to use the installed Android TTS provider. Do not add DviTTS or ONNX Runtime to production until model/voice asset rights, attribution and exact ONNX Runtime native SBOM/source obligations are cleared.
 - Next step: complete the asset-level model/voice redistribution review and exact ONNX Runtime native component inventory; then prototype local document-picker import and airplane-mode inference in the isolated research app.
+
+### Safe offline model-import research checkpoint (2026-12-23)
+
+- Audited DviTTS-Nano's pinned Android `ModelStore.unpack()` implementation and found a data-safety flaw: it deletes the active model directory before extraction and manifest verification. A failed replacement can therefore remove a previously working model. It also lacks a pinned archive SHA-256 and uses a weak ZIP path check.
+- Added an isolated project-side helper, `app/src/main/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelInstaller.kt`, with archive SHA-256 verification, size/entry limits, safe staging extraction, ZIP-slip/duplicate-path checks, manifest MD5 verification, and backup/rollback activation. It is **not wired into production UI or TTS**.
+- Added unit tests for successful install, wrong archive hash, ZIP-slip, and manifest mismatch; failed installs must preserve the previous model.
+- Initial CI run #110 (`51274773144`) failed on a Kotlin invalid escape in the NUL-path check. That was fixed, along with manifest whitespace parsing and rollback handling. Fresh CI run #112 (`51275062665`) is the current verification run; inspect its final status before treating the helper as build-tested.
+- Detailed findings: `docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md`.
+- Next: confirm the real DviTTS manifest shape and required model-file allowlist, pass CI, then test import only in an isolated research flow. Production TTS remains unchanged. Model/voice redistribution rights and ONNX Runtime native SBOM remain open release gates.
