@@ -30,6 +30,6 @@ Toolchain pinned in the project:
 
 ## License policy
 
-Do not add a runtime or build dependency until its exact version, transitive dependencies, license text and redistribution obligations have been checked. Current inventory and unresolved items: [docs/LICENSE_AUDIT.md](docs/LICENSE_AUDIT.md).
+Commercial distribution must not require royalties, per-use fees or mandatory licence payments. Attribution is acceptable; MPL-2.0 covered-file source obligations are acceptable while the rest of the app remains closed-source. Do not add a runtime, model, dataset or build dependency until its exact version, provenance, transitive dependencies, licence text and redistribution obligations have been checked. Current policy, inventory and unresolved items: [docs/LICENSE_AUDIT.md](docs/LICENSE_AUDIT.md).
 
 No TTS model or voice asset is currently bundled. Do not assume a model is approved merely because its inference runtime is permissively licensed.
