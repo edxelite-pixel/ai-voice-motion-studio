@@ -66,3 +66,20 @@ Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelIns
 1. Obtain the exact official phone-only archive (or a user-provided copy) and record its SHA-256 before attempting isolated verification.
 2. Compare its real manifest/config/file layout with the verifier, including the exact `laptop_only` entries and all required ONNX graphs.
 3. Keep the helper isolated; do not wire it into production UI/TTS until real-archive verification and the asset-level redistribution and ONNX Runtime native SBOM/licence gates are resolved.
+
+
+## Real Hugging Face phone-only snapshot validation — 2026-12-23
+
+- Added workflow `.github/workflows/dvitts-nano-phone-model-audit.yml` to download the official phone-only file set from `prakharkhatri/dvitts-nano`, verify the actual files, and upload audit evidence without redistributing model binaries.
+- Successful run #4 (`51298100781`) resolved and pinned Hugging Face model revision `64d8dc359770a59ec46cbc1a1d2e19390119330f` before download. The download and validation steps both completed successfully.
+- Real snapshot result: publisher-manifest MD5 mismatches **0**; missing required manifest files **0**; the required frontend assets, voice index/embedding, and config-declared ONNX graphs were present and covered by the manifest.
+- Three manifest entries marked `laptop_only: true` were absent as expected: `dec_lite_fp32.onnx`, `s1_q8_0.gguf`, and `wm_fp32.onnx`. The explicit phone-only exclusion check also passed.
+- Downloaded snapshot size: 214,071,159 bytes. A locally repacked ZIP (not an upstream-published ZIP) was 214,071,159 bytes and had SHA-256 `0a02db793689d2623f483aad2c3d39411b2c0f86d854ee883cd5a25f8f057b03`.
+- Audit artifact: `dvitts-nano-phone-only-model-audit`, run #4, artifact ID `17647646109`. It contains the report and hash only; the model binary ZIP was deliberately not uploaded or committed.
+- An earlier run against the same moving default branch also passed. A subsequent attempt to pin a guessed revision failed because that revision was not a model-repository revision; the workflow was corrected to query Hugging Face `model_info().sha` and pin the actual resolved model revision. The successful run above is the pinned result.
+
+## Updated integration boundary
+
+- The real phone-only package now passes the structural and publisher-MD5 checks used by the isolated importer. This is stronger than the earlier synthetic-only evidence.
+- The SHA-256 above belongs to the workflow's locally repacked snapshot ZIP, not a publisher-hosted archive. If the app imports this exact repacked ZIP, use this hash; if packaging changes, regenerate and pin the new hash.
+- This audit does not yet prove ONNX inference with this exact downloaded snapshot, voice/data redistribution rights, or the complete ONNX Runtime native licence/SBOM gate. Do not wire the helper into production until those separate gates are resolved and the real archive is exercised through the Android installer/runtime path.
