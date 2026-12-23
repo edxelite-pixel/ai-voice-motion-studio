@@ -66,7 +66,12 @@ def main():
     # when noise_scale=0. At zero scale that random term contributes exactly
     # zero, so substitute zeros_like during this deterministic smoke. This
     # avoids introducing an unsupported random operator into the inference graph.
-    with patch.object(torch, "randn_like", torch.zeros_like):
+    def deterministic_zero_noise(reference):
+        # A tensor multiply is traceable by Dynamo without installing a
+        # torch function override (zeros_like triggers an override assertion).
+        return reference * 0.0
+
+    with patch.object(torch, "randn_like", deterministic_zero_noise):
         with torch.no_grad():
             eager = wrapper(*sample)
         if len(eager) != 3:
