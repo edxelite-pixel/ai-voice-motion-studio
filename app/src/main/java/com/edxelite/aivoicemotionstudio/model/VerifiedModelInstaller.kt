@@ -166,18 +166,16 @@ object VerifiedModelInstaller {
             "Model archive is missing config.json or manifest.json."
         }
         return root
-    }
-            """"((?:\\.|[^"\\])+)"\s*:\s*\{([^{}]*)}""",
-    /** Supports the publisher manifest shape: { "path": { "md5": "...", "laptop_only": true } }. */
+    }    /** Supports the publisher manifest shape: { "path": { "md5": "...", "laptop_only": true } }. */
     private fun verifyManifest(root: File): Int {
-        val md5Pattern = Regex(""""md5"\s*:\s*"([0-9a-fA-F]{32})"""")
-        val laptopPattern = Regex(""""laptop_only"\s*:\s*true""")
+        val manifestFile = File(root, "manifest.json")
+        val json = manifestFile.readText(Charsets.UTF_8)
         val entryPattern = Regex(
-            """"((?:\\.|[^"\\])+)"\\s*:\\s*\\{([^{}]*)}""",
+            """"((?:\\.|[^"\\])+)"\s*:\s*\{([^{}]*)}""",
             setOf(RegexOption.DOT_MATCHES_ALL)
         )
-        val md5Pattern = Regex(""""md5"\\s*:\\s*"([0-9a-fA-F]{32})"""")
-        val laptopPattern = Regex(""""laptop_only"\\s*:\\s*true""")
+        val md5Pattern = Regex(""""md5"\s*:\s*"([0-9a-fA-F]{32})"""")
+        val laptopPattern = Regex(""""laptop_only"\s*:\s*true""")
         var checked = 0
         for (match in entryPattern.findAll(json)) {
             val name = match.groupValues[1].replace("\\/", "/")
