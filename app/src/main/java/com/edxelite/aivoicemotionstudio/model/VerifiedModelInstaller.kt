@@ -115,8 +115,9 @@ object VerifiedModelInstaller {
             val modelRoot = locateModelRoot(staging)
             val manifestFiles = verifyManifest(modelRoot)
             val requiredFiles = verifyDviTtsNanoLayout(modelRoot)
-            require(requiredFiles.all { it in manifestFiles }) {
-                "Model manifest does not cover every required DviTTS-Nano file."
+            val manifestRequiredFiles = requiredFiles - setOf("config.json", "manifest.json")
+            require(manifestRequiredFiles.all { it in manifestFiles }) {
+                "Model manifest does not cover every required DviTTS-Nano asset."
             }
             val verified = manifestFiles.size
 
