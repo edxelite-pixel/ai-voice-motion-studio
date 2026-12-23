@@ -1,0 +1,20 @@
+repositories {
+    google()
+    mavenCentral()
+}
+
+configurations {
+    auditRuntime
+}
+
+dependencies {
+    auditRuntime 'com.facebook.fbjni:fbjni:0.7.0'
+    auditRuntime 'com.facebook.soloader:nativeloader:0.10.5'
+    auditRuntime 'androidx.core:core-ktx:1.13.1'
+    auditRuntime 'org.jetbrains.kotlin:kotlin-stdlib:1.9.23'
+}
+
+tasks.register('copyAuditArtifacts', Copy) {
+    from configurations.auditRuntime
+    into layout.buildDirectory.dir('audit-artifacts')
+}
