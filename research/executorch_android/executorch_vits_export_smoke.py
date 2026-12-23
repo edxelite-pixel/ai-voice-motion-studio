@@ -27,25 +27,38 @@ def load_test_module():
     return module
 
 
+class TupleOutputWrapper(torch.nn.Module):
+    """Expose the VITS outputs as a stable ordered tuple for ExecuTorch."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, text):
+        outputs = self.model(text)
+        return outputs["wav"], outputs["att_w"], outputs["duration"]
+
+
 def main():
     torch.set_num_threads(1)
     torch.manual_seed(20261223)
     fixture = load_test_module()
     OnnxVITSModel, _ = fixture.load_upstream_vits_exporter()
     model = fixture.build_model().eval()
-    wrapper = OnnxVITSModel(
+    vits_wrapper = OnnxVITSModel(
         model,
         noise_scale=0.0,
         noise_scale_dur=0.0,
         max_seq_len=64,
         predict_duration=True,
     ).eval()
+    wrapper = TupleOutputWrapper(vits_wrapper).eval()
 
     sample = (torch.tensor([1, 2], dtype=torch.long),)
     with torch.no_grad():
         eager = wrapper(*sample)
-    if not isinstance(eager, (tuple, list)) or len(eager) != 3:
-        raise RuntimeError(f"Unexpected VITS output structure: {type(eager)}")
+    if len(eager) != 3:
+        raise RuntimeError(f"Unexpected VITS output count: {len(eager)}")
 
     exported = export(
         wrapper,
