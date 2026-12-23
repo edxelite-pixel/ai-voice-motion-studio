@@ -21,8 +21,7 @@ MODEL = Path("tiny-vits.onnx")
 
 def main() -> None:
     export_and_check_onnx()
-    # VITS text tokens are int64. pnnx defaults inputshape to float32,
-    # which conflicts with the ONNX graph's integer token input.
+    # VITS text tokens are int64. Tell pnnx the real input dtype for both lengths.
     subprocess.run(
         ["pnnx", str(MODEL), "inputshape=[2]i64", "inputshape2=[6]i64"],
         check=True,
