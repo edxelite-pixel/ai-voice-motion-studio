@@ -27,9 +27,9 @@ class VerifiedModelInstallerTest {
                 ByteArrayInputStream(archive), old, sha
             )
 
-            assertEquals(1, result.verifiedFiles)
+            assertEquals(10, result.verifiedFiles)
             assertTrue(File(old, "config.json").isFile)
-            assertTrue(File(old, "weights.bin").readText() == "approved model bytes")
+            assertTrue(File(old, "s1.onnx").readText() == "approved model bytes")
             assertFalse(File(old, "old.txt").exists())
         } finally {
             root.deleteRecursively()
@@ -98,14 +98,27 @@ class VerifiedModelInstallerTest {
     }
 
     private fun validArchive(): ByteArray {
-        val weight = "approved model bytes"
-        val md5 = MessageDigest.getInstance("MD5").digest(weight.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return zipOf(
-            "dvitts/config.json" to """{"name":"test"}""",
-            "dvitts/manifest.json" to """{"weights.bin":{"md5":"$md5"}}""",
-            "dvitts/weights.bin" to weight
+        val assets = linkedMapOf(
+            "tokenizer.json" to """{"version":"1.0"}""",
+            "text_map.json" to """{"keep":[1],"fb":{}}""",
+            "consts.npz" to "synthetic constants",
+            "voices/index.json" to """{"ananya":{"lang":"hi"}}""",
+            "voices/ananya.npz" to "synthetic voice",
+            "s1.onnx" to "approved model bytes",
+            "mf.onnx" to "synthetic meanflow graph",
+            "dec.onnx" to "synthetic decoder graph",
+            "wm.onnx" to "synthetic watermark graph",
+            "vad.onnx" to "synthetic vad graph"
         )
+        val config = """{"name":"test","files":{"s1":"s1.onnx","mf":"mf.onnx","dec":"dec.onnx","wm":"wm.onnx","vad":"vad.onnx"}}"""
+        val manifest = assets.entries.joinToString(prefix = "{", postfix = "}") { (name, value) ->
+            val md5 = MessageDigest.getInstance("MD5").digest(value.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            "\"$name\":{\"md5\":\"$md5\"}"
+        }
+        val files = linkedMapOf("dvitts/config.json" to config, "dvitts/manifest.json" to manifest)
+        assets.forEach { (name, value) -> files["dvitts/$name"] = value }
+        return zipOf(*files.toList().toTypedArray())
     }
 
     private fun zipOf(vararg files: Pair<String, String>): ByteArray {
