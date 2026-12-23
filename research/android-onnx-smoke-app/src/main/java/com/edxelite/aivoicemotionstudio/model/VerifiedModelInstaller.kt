@@ -186,13 +186,22 @@ object VerifiedModelInstaller {
         require(voiceFiles.isNotEmpty()) { "Model package is missing preset voice .npz files." }
         required += voiceFiles.map { "voices/${it.name}" }
 
-        val config = File(root, "config.json").readText(Charsets.UTF_8)
-        val filesObject = Regex(""""files"\s*:\s*\{([^}]*)}""")
-            .find(config)?.groupValues?.get(1)
+        val configText = File(root, "config.json").readText(Charsets.UTF_8)
+        val configJson = try {
+            org.json.JSONObject(configText)
+        } catch (error: org.json.JSONException) {
+            throw IllegalArgumentException("config.json is not valid JSON.", error)
+        }
+        val filesObject = configJson.optJSONObject("files")
             ?: throw IllegalArgumentException("config.json is missing its files object.")
-        val declared = Regex(""""([a-zA-Z0-9_]+)"\s*:\s*"([^"]+)"""")
-            .findAll(filesObject)
-            .associate { it.groupValues[1] to it.groupValues[2] }
+        val declared = linkedMapOf<String, String>()
+        val fileKeys = filesObject.keys()
+        while (fileKeys.hasNext()) {
+            val key = fileKeys.next()
+            val value = filesObject.optString(key).takeIf { it.isNotBlank() }
+                ?: throw IllegalArgumentException("config.json has an invalid filename for: $key")
+            declared[key] = value
+        }
         for (key in listOf("s1", "mf", "dec", "wm", "vad")) {
             val name = declared[key]
                 ?: throw IllegalArgumentException("config.json is missing required model file: $key")
