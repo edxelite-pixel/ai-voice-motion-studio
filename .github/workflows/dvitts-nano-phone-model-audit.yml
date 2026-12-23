@@ -55,7 +55,7 @@ jobs:
 
           def safe_rel(value):
               p = pathlib.PurePosixPath(value)
-              if p.is_absolute() or not p.parts or any(part in ("", ".", "..") for part in p.parts) or "\\\\" in value or "\\x00" in value:
+              if p.is_absolute() or not p.parts or any(part in ("", ".", "..") for part in p.parts) or "\\" in value or "\\x00" in value:
                   raise ValueError(f"Unsafe relative path in manifest/config: {value!r}")
               return p
 
