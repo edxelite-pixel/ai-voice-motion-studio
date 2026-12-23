@@ -1,0 +1,110 @@
+name: DviTTS-Nano model package integrity and licence inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dvitts-nano-model-package-audit.yml"
+      - "docs/DVITTS_NANO_MODEL_PACKAGE_AUDIT_2026-12-23.md"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-model-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out audit record
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download official DviTTS-Nano v1.0 model package
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/codeprakhar25/dvitts-nano/releases/download/v1.0/dvitts-nano-v1.0.zip" \
+            --output dvitts-nano-v1.0.zip
+          sha256sum dvitts-nano-v1.0.zip | tee model-package-sha256.txt
+          stat -c "Package bytes: %s" dvitts-nano-v1.0.zip
+
+      - name: Verify archive paths, model manifest hashes and licence inventory
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          archive = pathlib.Path("dvitts-nano-v1.0.zip")
+          report = []
+          errors = []
+          with zipfile.ZipFile(archive) as z:
+              names = z.namelist()
+              report += ["DviTTS-Nano v1.0 model package audit", f"Archive bytes: {archive.stat().st_size}", ""]
+              unsafe = [n for n in names if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts]
+              if unsafe:
+                  errors.append("Unsafe archive paths: " + repr(unsafe[:20]))
+              report.append(f"Archive entries: {len(names)}")
+              manifests = [n for n in names if pathlib.PurePosixPath(n).name == "manifest.json"]
+              configs = [n for n in names if pathlib.PurePosixPath(n).name == "config.json"]
+              if len(manifests) != 1:
+                  errors.append(f"Expected one manifest.json, found {len(manifests)}")
+              else:
+                  manifest_path = manifests[0]
+                  manifest = json.loads(z.read(manifest_path))
+                  root = manifest_path.rsplit("/", 1)[0] if "/" in manifest_path else ""
+                  checked = 0
+                  missing = []
+                  mismatched = []
+                  for rel, value in manifest.items():
+                      expected = value.get("md5") if isinstance(value, dict) else value
+                      entry = f"{root}/{rel}" if root else rel
+                      if entry not in names:
+                          # Permit a common enclosing directory in release archives.
+                          matches = [n for n in names if n.endswith("/" + rel) or n == rel]
+                          entry = matches[0] if len(matches) == 1 else ""
+                      if not entry:
+                          if isinstance(value, dict) and value.get("laptop_only") is True:
+                              continue
+                          missing.append(rel)
+                          continue
+                      actual = hashlib.md5(z.read(entry)).hexdigest()
+                      checked += 1
+                      if actual.lower() != str(expected).lower():
+                          mismatched.append((rel, expected, actual))
+                  report += [f"Manifest entries verified: {checked}", f"Missing manifest files: {len(missing)}", f"MD5 mismatches: {len(mismatched)}"]
+                  if missing: errors.append("Missing manifest files: " + repr(missing[:30]))
+                  if mismatched: errors.append("MD5 mismatches: " + repr(mismatched[:20]))
+              report.append("")
+              report.append("Model config:")
+              if len(configs) == 1:
+                  cfg = json.loads(z.read(configs[0]))
+                  report.append(json.dumps(cfg, ensure_ascii=False, indent=2)[:12000])
+              else:
+                  errors.append(f"Expected one config.json, found {len(configs)}")
+              report += ["", "Licence and notice files:"]
+              licence_files = [n for n in names if any(t in pathlib.PurePosixPath(n).name.lower() for t in ("license", "licence", "notice", "third_party"))]
+              report += licence_files or ["No licence/notice filenames found"]
+              report += ["", "Largest archive entries:"]
+              sizes = sorted(((i.file_size, i.filename) for i in z.infolist()), reverse=True)
+              report += [f"{size:>14}  {name}" for size, name in sizes[:40]]
+              report += ["", "All archive paths:", *names]
+          pathlib.Path("model-package-audit.txt").write_text("\n".join(report), encoding="utf-8")
+          if errors:
+              pathlib.Path("model-package-errors.txt").write_text("\n".join(errors), encoding="utf-8")
+              raise SystemExit("\n".join(errors))
+          print("\n".join(report[:20]))
+          print("PASS: all non-optional manifest files match their declared MD5 hashes.")
+          PY
+
+      - name: Upload model package audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: dvitts-nano-model-package-audit
+          path: |
+            model-package-sha256.txt
+            model-package-audit.txt
+            model-package-errors.txt
+          if-no-files-found: warn
+          retention-days: 30
