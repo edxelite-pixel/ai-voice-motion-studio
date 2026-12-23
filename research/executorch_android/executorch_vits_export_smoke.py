@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: MIT
+"""Research-only synthetic ESPnet VITS export and host-runtime smoke test for ExecuTorch 1.6."""
+from __future__ import annotations
+
+import importlib.util
+import os
+import tempfile
+from pathlib import Path
+
+import torch
+from executorch.backends.xnnpack.partition.xnnpack_partitioner import XnnpackPartitioner
+from executorch.backends.xnnpack.utils.configs import get_transform_passes
+from executorch.exir import to_edge_transform_and_lower
+from executorch.runtime import Runtime
+from torch.export import Dim, export
+
+ROOT = Path(__file__).resolve().parents[2]
+ONNX_TEST = ROOT / "research/torch_source_build/tests/vits_onnx_export_smoke.py"
+
+
+def load_test_module():
+    spec = importlib.util.spec_from_file_location("vits_onnx_export_smoke", ONNX_TEST)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Could not load existing synthetic VITS fixture")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def main():
+    torch.set_num_threads(1)
+    torch.manual_seed(20261223)
+    fixture = load_test_module()
+    OnnxVITSModel, _ = fixture.load_upstream_vits_exporter()
+    model = fixture.build_model().eval()
+    wrapper = OnnxVITSModel(
+        model,
+        noise_scale=0.0,
+        noise_scale_dur=0.0,
+        max_seq_len=64,
+        predict_duration=True,
+    ).eval()
+
+    sample = (torch.tensor([1, 2], dtype=torch.long),)
+    with torch.no_grad():
+        eager = wrapper(*sample)
+    if not isinstance(eager, (tuple, list)) or len(eager) != 3:
+        raise RuntimeError(f"Unexpected VITS output structure: {type(eager)}")
+
+    exported = export(
+        wrapper,
+        sample,
+        dynamic_shapes={"text": {0: Dim("token_length", min=2, max=6)}},
+        strict=False,
+    )
+    edge = to_edge_transform_and_lower(
+        exported,
+        partitioner=[XnnpackPartitioner()],
+        transform_passes=get_transform_passes(),
+    )
+    program = edge.to_executorch()
+
+    with tempfile.TemporaryDirectory() as temp:
+        pte = Path(temp) / "synthetic-vits-xnnpack.pte"
+        pte.write_bytes(program.buffer)
+        runtime_program = Runtime.get().load_program(str(pte))
+        method = runtime_program.load_method("forward")
+        tested = []
+        for length in (2, 6):
+            tokens = torch.arange(1, length + 1, dtype=torch.long)
+            with torch.no_grad():
+                expected = wrapper(tokens)
+            actual = method.execute([tokens])
+            if len(actual) != 3:
+                raise RuntimeError(f"Expected 3 outputs, got {len(actual)}")
+            for index, (got, want) in enumerate(zip(actual, expected)):
+                torch.testing.assert_close(
+                    got, want, rtol=3e-3, atol=3e-4,
+                    msg=f"ExecuTorch output {index} mismatch at token length {length}",
+                )
+                if not torch.isfinite(got).all():
+                    raise RuntimeError(f"Non-finite ExecuTorch output {index}")
+            tested.append(length)
+        out = Path(os.environ.get("GITHUB_WORKSPACE", ".")) / "synthetic-vits-xnnpack.pte"
+        out.write_bytes(program.buffer)
+
+    print(
+        "PASS: synthetic ESPnet VITS exported to ExecuTorch XNNPACK and host "
+        f"runtime parity passed at token lengths {tested}"
+    )
+
+
+if __name__ == "__main__":
+    main()
