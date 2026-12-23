@@ -179,7 +179,7 @@ object VerifiedModelInstaller {
      */
     private fun verifyDviTtsNanoLayout(root: File): Set<String> {
         val required = linkedSetOf("config.json", "manifest.json", "tokenizer.json", "text_map.json",
-            "consts.npz", "voices/index.json")
+            "frontend_numwords.json", "consts.npz", "voices/index.json")
         val voiceFiles = File(root, "voices").listFiles()
             ?.filter { it.isFile && it.extension.equals("npz", ignoreCase = true) }.orEmpty()
         require(voiceFiles.isNotEmpty()) { "Model package is missing preset voice .npz files." }
