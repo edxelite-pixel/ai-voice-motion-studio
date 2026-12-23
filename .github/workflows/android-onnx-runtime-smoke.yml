@@ -37,7 +37,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools,platforms;android-37.2,build-tools;36.0.0,emulator'
+          packages: 'platform-tools emulator'
+
+      - name: Install Android 17 QPR2 SDK
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
 
       - name: Download the exact tiny VITS graph from successful research run #57
         uses: actions/download-artifact@v4
