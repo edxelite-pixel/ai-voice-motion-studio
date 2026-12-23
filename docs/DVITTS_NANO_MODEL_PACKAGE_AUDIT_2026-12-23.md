@@ -11,7 +11,7 @@
 
 ## Automated package integrity result
 
-**PASS — GitHub Actions run 51271109561.**
+**PASS — latest model package audit workflow run 51271217240.**
 
 - Archive entries: 35.
 - Manifest entries checked: 32.
@@ -20,8 +20,7 @@
 - Unsafe ZIP paths: 0.
 - Config identifies DviTTS-Nano v1.0, 24 kHz output, and the required ONNX graphs.
 - Package contains 18 preset voice embedding files and `voices/index.json`.
-- Evidence: https://github.com/edxelite-pixel/ai-voice-motion-studio/actions/runs/51271109561
-- Evidence artifact: `dvitts-nano-model-package-audit`.
+- Evidence: https://github.com/edxelite-pixel/ai-voice-motion-studio/actions/runs/51271217240
 
 This verifies package integrity against the publisher-provided manifest; it is not an independent proof of model quality or legal provenance.
 
@@ -30,18 +29,27 @@ This verifies package integrity against the publisher-provided manifest; it is n
 - Package `LICENSE`: Apache License 2.0.
 - `THIRD_PARTY_LICENSES` includes MIT notices for AudioSeal watermark graphs, Silero VAD, and AI4Bharat `indic-numtowords` data.
 - `voices/index.json` records all 18 preset voices and identifies source datasets as LibriTTS-R, Rasa, or IndicVoices-R, marked CC BY 4.0. It includes voice labels, language, gender, source, and source clip IDs.
+- The upstream README says displayed voice names (e.g. Ananya, Emma) are labels, not speakers' names; it expressly prohibits using preset voices to imitate source speakers or imply that generated speech is spoken by them. AudioSeal watermark is enabled by default.
+- A project attribution checklist and proposed in-app credit wording is recorded in `docs/DVITTS_NANO_PRESET_VOICE_ATTRIBUTION.md`.
 - The model card separately identifies training corpora under CC BY 4.0 and the Python frontend's `num2words` dependency as LGPL-2.1.
 - The model ZIP contains Python frontend/reference files, but the Android Kotlin library's resolved runtime graph does not include Python `num2words`. Do not execute or package the Python frontend as an Android dependency.
-- The model card and voice index provide attribution starting points. Before public distribution, preserve the required dataset/voice attribution, Apache-2.0 notices, MIT notices, and watermark disclosure. The exact underlying dataset terms still need a final provenance check.
+- Before public distribution, preserve dataset/voice attribution, Apache-2.0 notices, MIT notices, and watermark disclosure. Dataset-specific creator attribution and the legal status of trained weights/voice embeddings still need asset-level review.
 
 ## ONNX Runtime and ABI caveat
 
-The built demo APK contains ONNX Runtime native libraries only under `lib/arm64-v8a/`. ELF inspection shows the runtime library dynamically depends on Android system libraries, but this does not reveal all statically linked components. The complete native SBOM and MPL-2.0 source-availability mapping remain open. Do not treat the runtime as production-cleared.
+- The Android runtime dependency graph resolves `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`.
+- Maven Central's published POM declares the ONNX Runtime Android artifact under MIT. This is the primary project licence declaration, not a complete inventory of all code statically included in its native binaries.
+- The upstream ONNX Runtime `rel-1.32.0` source tree includes a `ThirdPartyNotices.txt` that lists many third-party components, including Eigen under MPL-2.0, as well as components under permissive licences. This notice is for the source distribution/build ecosystem; it does not by itself prove that every listed component is present in the exact Android arm64 binary.
+- The built demo APK contains ONNX Runtime native libraries only under `lib/arm64-v8a/`. ELF inspection shows dynamic dependencies on Android system libraries, but cannot identify every statically linked component.
+- **Open question:** determine which third-party components from the ONNX Runtime v1.32.0 notice are compiled into the exact `libonnxruntime.so` and `libonnxruntime4j_jni.so` shipped in the AAR/APK. In particular, do not assume Eigen/MPL-2.0 is present or absent until the Android build configuration, link map/build metadata, or maintainer-provided SBOM confirms it.
+- If MPL-covered Eigen source is included in the distributed binary, map the exact covered source files and applicable notices/source-availability obligations. Do not publish a blanket claim that the whole application must be open-sourced; MPL is file-level, subject to the actual covered files and distribution facts.
+- Do not treat ONNX Runtime as production-cleared until this exact-binary mapping and notice bundle are complete.
 
 ## Remaining approval gates
 
-- Complete ONNX Runtime native-binary component/SBOM and MPL-2.0 source-availability review for the exact ABI files.
-- Test the actual model on the target Android phone: Hindi and English synthesis, audio quality, memory, first-audio latency, real-time factor, and repeatability.
+- Complete ONNX Runtime native-binary component/SBOM and MPL-2.0 source-availability review for the exact arm64 files.
+- Verify dataset-specific creator attribution and the legal status/redistribution terms of trained model weights and individual voice embeddings.
+- Test the actual model on the target Android phone: Hindi and English synthesis, audio quality, memory, first-audio latency, real-time factor, and repeatability. The user has now reported both voices sound clear and supplied a successful phone benchmark; retain that as device-reported evidence, not a universal device guarantee.
 - Confirm device compatibility and decide whether 32-bit ABIs are required.
 - Keep DviTTS-Nano out of the production app until both technical and licence gates are cleared.
 
