@@ -1,0 +1,81 @@
+name: DviTTS-Nano Android source build and dependency audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dvitts-nano-android-audit.yml"
+      - "docs/LICENSE_AUDIT.md"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-android-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out project audit record
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Check out pinned DviTTS-Nano Android source
+        uses: actions/checkout@v4
+        with:
+          repository: codeprakhar25/dvitts-nano
+          ref: b587c7b839f23fa48e70aa8d7ae3d4b5d6ae5087
+          path: dvitts-nano-upstream
+          fetch-depth: 1
+
+      - name: Verify source pin and record declared dependencies
+        working-directory: dvitts-nano-upstream
+        run: |
+          test "$(git rev-parse HEAD)" = "b587c7b839f23fa48e70aa8d7ae3d4b5d6ae5087"
+          sha256sum LICENSE README.md android/android/build.gradle.kts android/core/build.gradle.kts android/core/src/main/kotlin/ai/dvitts/NumWords.kt
+          grep -RniE "num2words|espeak|phonemizer" android/core/src/main android/android/src/main || true
+
+      - name: Build Android library and demo
+        working-directory: dvitts-nano-upstream/android
+        run: |
+          gradle --no-daemon --stacktrace :android:assembleRelease :demo:assembleDebug
+
+      - name: Capture resolved dependency graphs
+        working-directory: dvitts-nano-upstream/android
+        run: |
+          gradle --no-daemon :android:dependencies --configuration releaseRuntimeClasspath > "$GITHUB_WORKSPACE/dvitts-android-runtime-dependencies.txt"
+          gradle --no-daemon :demo:dependencies --configuration debugRuntimeClasspath > "$GITHUB_WORKSPACE/dvitts-demo-runtime-dependencies.txt"
+          grep -n "onnxruntime-android\|num2words\|indic-numtowords\|kotlinx-coroutines" "$GITHUB_WORKSPACE/dvitts-android-runtime-dependencies.txt" "$GITHUB_WORKSPACE/dvitts-demo-runtime-dependencies.txt" || true
+
+      - name: Stage build outputs
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dvitts-build-output"
+          cp dvitts-nano-upstream/android/android/build/outputs/aar/*.aar "$GITHUB_WORKSPACE/dvitts-build-output/"
+          cp dvitts-nano-upstream/android/demo/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dvitts-build-output/"
+          cp dvitts-android-runtime-dependencies.txt dvitts-demo-runtime-dependencies.txt "$GITHUB_WORKSPACE/dvitts-build-output/"
+          test -s "$GITHUB_WORKSPACE/dvitts-build-output"/*.aar
+          test -s "$GITHUB_WORKSPACE/dvitts-build-output"/*.apk
+
+      - name: Upload Android build and audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: dvitts-nano-android-source-audit
+          path: dvitts-build-output/
+          if-no-files-found: error
+          retention-days: 30
