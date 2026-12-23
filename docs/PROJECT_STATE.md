@@ -629,3 +629,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - Audit report/hash artifact ID: 17648610784; no model binaries were uploaded.
 - Next: build an isolated Android model-probe flow to import the exact pinned package, load the five real ONNX sessions, and proceed to actual CPU inference. Keep model/voice redistribution and ONNX Runtime native SBOM/licence gates open. Production app remains unchanged and uses Android system TTS.
 - Detailed record: docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md.
+
+### Isolated real DviTTS Android probe APK (2026-12-23)
+
+- Built an isolated research APK in workflow run 51307464720 (commit e51c91cd940ffa901f8323af84683b0734522640). All steps passed and the APK artifact uploaded successfully.
+- Artifact ID: 17649744697 (`android-dvitts-real-model-probe`). APK size: 151,964,195 bytes. APK SHA-256: `fa7580041689ca6778840ee1d087976b937e57338c9eb981a13bf481dd1659e6`.
+- APK imports a user-selected model ZIP using the verified installer, creates ONNX Runtime Android 1.32.0 sessions for all five real graphs, and runs a small real Silero VAD CPU inference. Other four synthesis graphs are session-load tested only.
+- This APK is research-only and not wired into production. Physical-phone testing is still pending. The user must supply a ZIP made from the official reviewed HF snapshot revision `64d8dc359770a59ec46cbc1a1d2e19390119330f`; model binaries are not bundled in the APK/artifact.
+- Next: run the APK on the phone, review all five session-load results and VAD inference, then proceed to full DviTTS synthesis only after addressing input contracts and memory. Keep redistribution and ONNX Runtime native SBOM/licence gates open.
+- Detailed steps and limits: `research/android-onnx-smoke-app/README.md`; detailed audit: `docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md`.
