@@ -22,11 +22,11 @@ Pinned upstream source inspected at ONNX Runtime tag `v1.32.0`:
 - `cmake/CMakeLists.txt` and `cmake/external/onnxruntime_external_deps.cmake` show the native build's dependency graph and include Eigen in the ONNX Runtime target dependency set.
 - Upstream `ThirdPartyNotices.txt` lists Eigen under Mozilla Public License 2.0, alongside other components. This is a source-release-wide notice, not proof by itself that every listed component is present in this exact Android AAR.
 
-## Strict-policy impact
+## Updated policy impact (2026-12-23)
 
-The project permits shipped third-party code/assets only under MIT, Apache-2.0 or BSD. MPL-2.0 is outside that allowlist. Because the AAR does not ship a complete per-binary SBOM/notice file and the upstream notice inventory includes at least one non-allowlisted licence, we cannot conservatively clear the native AAR without an Android-ABI-specific build/link manifest or written upstream clarification.
+MPL-2.0 is now an accepted dependency licence under the project policy. If MPL-covered code is distributed in the AAR, the release must preserve the applicable notices and provide recipients a practical way to obtain the corresponding source for the covered files, including any modifications made by the distributor. The rest of the proprietary app can remain closed-source.
 
-This is **not** a conclusion that the AAR definitely contains MPL-covered Eigen object code; it is a conclusion that the available evidence does not prove the opposite. Do not add this dependency to the production app yet.
+This policy change removes the earlier blanket MPL objection, but does **not** establish which third-party objects are actually linked into each Android ABI's `libonnxruntime.so`. The exact Eigen version, whether Eigen code is present in each shipped binary, other native dependencies, and the source-offer obligations remain unverified. Do not add this dependency to the production app until those points are mapped.
 
 ## What is proven
 
