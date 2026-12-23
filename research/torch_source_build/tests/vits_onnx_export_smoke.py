@@ -62,9 +62,27 @@ def load_upstream_vits_exporter():
         base / "export/asr/models/layers/embed.py",
     )
     _load("espnet_onnx.utils.torch_function", base / "utils/torch_function.py")
+    # PNNX's ncnn backend does not implement GatherElements. The pinned
+    # exporter uses it only for six per-bin spline selections. Replace each
+    # selection with an exact equality-mask multiply/reduce before importing.
+    flow_path = base / "export/tts/models/tts_models/vits_flow.py"
+    flow_source = flow_path.read_text(encoding="utf-8")
+    old_gather = """        def gather(values):
+            return values.gather(-1, index).squeeze(-1)"""
+    new_gather = """        def gather(values):
+            selectors = torch.arange(
+                values.shape[-1], device=values.device, dtype=index.dtype
+            ).view(*([1] * (index.dim() - 1)), -1)
+            selector_mask = (index == selectors).to(dtype=values.dtype)
+            return torch.sum(values * selector_mask, dim=-1)"""
+    if old_gather in flow_source:
+        flow_source = flow_source.replace(old_gather, new_gather, 1)
+        flow_path.write_text(flow_source, encoding="utf-8")
+    elif new_gather not in flow_source:
+        raise RuntimeError("Pinned ESPnet-ONNX spline gather patch did not match")
     _load(
         "espnet_onnx.export.tts.models.tts_models.vits_flow",
-        base / "export/tts/models/tts_models/vits_flow.py",
+        flow_path,
     )
 
     # AbsExportModel is only an abstract marker here. Avoid loading unrelated
@@ -179,6 +197,27 @@ def _generate_path_without_pad(self, dur, mask):
     return (path - previous).unsqueeze(1).transpose(2, 3) * mask
 
 
+def verify_ncnn_spline_rewrite(source_model) -> None:
+    """Check the gather-free spline selector against upstream eager inference."""
+    from espnet_onnx.export.tts.models.tts_models.vits_flow import OnnxConvFlow
+
+    flow = source_model.generator.duration_predictor.flows[1]
+    flow.eval()
+    with torch.no_grad():
+        # Non-zero spline parameters ensure the test exercises bin selection.
+        flow.proj.weight.normal_(mean=0.0, std=0.02)
+        flow.proj.bias.normal_(mean=0.0, std=0.02)
+    converted = OnnxConvFlow(flow).eval()
+    for length in (2, 5, 8):
+        x = torch.randn(1, 2, length) * 0.5
+        mask = torch.ones(1, 1, length)
+        with torch.no_grad():
+            expected = flow(x, mask, inverse=True)
+            actual = converted(x, mask, inverse=True)
+        torch.testing.assert_close(actual, expected, rtol=2e-4, atol=2e-4)
+    print("PASS: gather-free spline selection matches upstream flow at lengths 2, 5 and 8")
+
+
 def verify_generate_path_rewrite(generator) -> None:
     """Prove the rewrite matches the pinned upstream method before export."""
     original = generator._generate_path
@@ -204,9 +243,36 @@ def main() -> None:
 
     OnnxVITSModel, export_onnx = load_upstream_vits_exporter()
     source_model = build_model().eval()
-    # PNNX currently emits an unimplemented NCNN GatherElements layer for
-    # the upstream F.pad-based monotonic-path shift. Replace only that shift
-    # with an exactly equivalent cat-based expression after eager parity checks.
+    # The stochastic duration flow contains exact GELU. PNNX's ncnn backend
+    # does not implement ONNX Erf, so use the standard tanh GELU approximation.
+    # Bound its pointwise error before changing the inference-only flow.
+    duration_flow_gelus = [
+        module
+        for flow in source_model.generator.duration_predictor.flows
+        for module in flow.modules()
+        if isinstance(module, torch.nn.GELU)
+    ]
+    if len(duration_flow_gelus) != 8:
+        raise RuntimeError(
+            f"Expected 8 inference duration-flow GELU modules, got {len(duration_flow_gelus)}"
+        )
+    gelu_probe = torch.linspace(-10.0, 10.0, 20001)
+    gelu_error = (
+        torch.nn.functional.gelu(gelu_probe, approximate="none")
+        - torch.nn.functional.gelu(gelu_probe, approximate="tanh")
+    ).abs().max().item()
+    if gelu_error > 5e-4:
+        raise RuntimeError(f"tanh GELU approximation error too large: {gelu_error}")
+    for module in duration_flow_gelus:
+        module.approximate = "tanh"
+    print(
+        f"Applied tanh GELU to {len(duration_flow_gelus)} inference-flow modules; "
+        f"maximum scalar error={gelu_error:.7g}"
+    )
+
+    # Verify the exact gather-free spline rewrite before exporting.
+    verify_ncnn_spline_rewrite(source_model)
+    # Keep the exact monotonic-path rewrite and its eager parity check.
     verify_generate_path_rewrite(source_model.generator)
     wrapper = OnnxVITSModel(
         source_model,
@@ -221,6 +287,21 @@ def main() -> None:
     export_onnx(wrapper, dummy_inputs, onnx_path, opset_version=18)
     graph = onnx.load(str(onnx_path))
     onnx.checker.check_model(graph, full_check=True)
+    from collections import Counter
+    operator_counts = Counter(node.op_type for node in graph.graph.node)
+    blockers = {
+        op: operator_counts[op]
+        for op in ("GatherElements", "Erf")
+        if operator_counts[op]
+    }
+    if blockers:
+        raise RuntimeError(
+            f"ncnn-incompatible ONNX operators remain after rewrites: {blockers}"
+        )
+    print(
+        "PASS: ONNX graph contains no GatherElements or Erf; "
+        "spline selection and GELU rewrites are active"
+    )
     assert graph.opset_import[0].version == 18
     assert graph.graph.input, "ONNX graph has no inputs"
     assert graph.graph.output, "ONNX graph has no outputs"

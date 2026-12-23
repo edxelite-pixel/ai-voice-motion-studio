@@ -82,36 +82,40 @@ def main():
         for input_name in node.input:
             if not input_name:
                 continue
-            if input_name in initializers:
-                node_initializers.append(initializers[input_name])
-                continue
-            # PNNX's internal ORT execution can generate arbitrary values for
-            # runtime index inputs. GatherElements requires every index to be
-            # in range, so those random values make the diagnostic invalid
-            # before conversion is evaluated. Use safe zero indices in this
-            # isolated probe only; the production graph remains unchanged.
+            # Handle GatherElements indices BEFORE the generic initializer
+            # branch. In the previous order, constant indices were copied
+            # unchanged, so ONNX Runtime could still receive out-of-range
+            # values and the intended zero-index diagnostic never happened.
             if node.op_type == "GatherElements" and input_name == node.input[1]:
-                value = info.get(input_name)
-                if value is None:
-                    unsupported_reason = f"missing inferred index metadata: {input_name}"
-                    break
-                shape = concrete_shape(value)
-                if shape is None:
-                    unsupported_reason = f"unknown index shape: {input_name}"
-                    break
-                elem_type = value.type.tensor_type.elem_type
-                if elem_type == onnx.TensorProto.INT64:
-                    index_dtype = np.int64
-                elif elem_type == onnx.TensorProto.INT32:
-                    index_dtype = np.int32
+                if input_name in initializers:
+                    source_indices = numpy_helper.to_array(initializers[input_name])
+                    shape = list(source_indices.shape)
+                    index_dtype = source_indices.dtype
                 else:
-                    unsupported_reason = f"unsupported GatherElements index dtype: {elem_type}"
-                    break
+                    value = info.get(input_name)
+                    if value is None:
+                        unsupported_reason = f"missing inferred index metadata: {input_name}"
+                        break
+                    shape = concrete_shape(value)
+                    if shape is None:
+                        unsupported_reason = f"unknown index shape: {input_name}"
+                        break
+                    elem_type = value.type.tensor_type.elem_type
+                    if elem_type == onnx.TensorProto.INT64:
+                        index_dtype = np.int64
+                    elif elem_type == onnx.TensorProto.INT32:
+                        index_dtype = np.int32
+                    else:
+                        unsupported_reason = f"unsupported GatherElements index dtype: {elem_type}"
+                        break
                 node_initializers.append(
                     numpy_helper.from_array(
                         np.zeros(shape, dtype=index_dtype), name=input_name
                     )
                 )
+                continue
+            if input_name in initializers:
+                node_initializers.append(initializers[input_name])
                 continue
             if input_name in seen_inputs:
                 continue
