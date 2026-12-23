@@ -51,3 +51,18 @@ Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelIns
 - If the real package has a legitimate optional/conditional asset layout, adjust the allowlist only after inspecting the pinned upstream runner/config; do not weaken checks speculatively.
 - Complete the model/voice asset redistribution review and exact ONNX Runtime native SBOM/licence review before any public distribution.
 - Next bounded step: inspect the pinned upstream Android loader and model config/package metadata, then obtain the exact phone-only archive and validate it in an isolated test. Keep production TTS unchanged.
+
+
+## Follow-up validation — 2026-12-23
+
+- Android build #121 (`51287341117`) passed after adding support for phone-only packages: a manifest entry marked `laptop_only: true` may be absent from the phone archive; if present, its MD5 is still verified. Other missing manifest files remain errors.
+- Added `frontend_numwords.json` to the mandatory DviTTS frontend assets after checking the upstream Kotlin loader's data requirements.
+- Expanded the synthetic package test to include this asset and increased the expected manifest-covered asset count from 10 to 11.
+- Android build #123 (`51291502169`) passed on commit `484c1ab1e08159317b47aa81197c7a00cb11e212`. Android SDK setup, lint/debug APK assembly, runtime dependency report capture, and artifact upload all completed successfully.
+- These green runs validate the helper against synthetic fixtures and the phone-only omission rule. **The actual upstream phone-only ZIP, its exact archive SHA-256, and its real config/manifest/file list have still not been fetched and validated.** Do not treat synthetic CI as real-archive compatibility proof.
+
+## Updated next steps
+
+1. Obtain the exact official phone-only archive (or a user-provided copy) and record its SHA-256 before attempting isolated verification.
+2. Compare its real manifest/config/file layout with the verifier, including the exact `laptop_only` entries and all required ONNX graphs.
+3. Keep the helper isolated; do not wire it into production UI/TTS until real-archive verification and the asset-level redistribution and ONNX Runtime native SBOM/licence gates are resolved.
