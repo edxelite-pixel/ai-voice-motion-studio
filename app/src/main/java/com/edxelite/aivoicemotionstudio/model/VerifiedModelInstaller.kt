@@ -166,7 +166,9 @@ object VerifiedModelInstaller {
             "Model archive is missing config.json or manifest.json."
         }
         return root
-    }    /** Supports the publisher manifest shape: { "path": { "md5": "...", "laptop_only": true } }. */
+    }
+
+    /** Supports the publisher manifest shape: { "path": { "md5": "...", "laptop_only": true } }. */
     private fun verifyManifest(root: File): Int {
         val manifestFile = File(root, "manifest.json")
         val json = manifestFile.readText(Charsets.UTF_8)
