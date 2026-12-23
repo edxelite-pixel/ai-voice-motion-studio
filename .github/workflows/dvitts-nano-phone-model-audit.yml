@@ -28,6 +28,9 @@ jobs:
           python -m pip install --upgrade huggingface_hub
           hf --help >/dev/null
 
+      - name: Install pinned ONNX graph auditor
+        run: python -m pip install onnx==1.19.0
+
       - name: Resolve and pin current official model revision
         run: |
           REVISION="$(python -c 'from huggingface_hub import HfApi; print(HfApi().model_info("prakharkhatri/dvitts-nano").sha)')"
@@ -182,6 +185,9 @@ jobs:
           print("PASS: downloaded phone-only snapshot passed manifest MD5 and required-layout checks.")
           PY
 
+      - name: Validate all real config-declared ONNX graphs
+        run: python .github/scripts/audit_dvitts_onnx_graphs.py dvitts-phone-model
+
       - name: Set up JDK 17 for Android installer test
         uses: actions/setup-java@v5
         with:
@@ -217,5 +223,7 @@ jobs:
             phone-package-sha256.txt
             phone-model-audit.txt
             phone-model-errors.txt
+            dvitts-onnx-graph-audit.txt
+            dvitts-onnx-graph-errors.txt
           if-no-files-found: warn
           retention-days: 30
