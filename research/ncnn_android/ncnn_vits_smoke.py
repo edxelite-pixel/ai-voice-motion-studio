@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MIT
+"""Research-only ESPnet VITS ONNX -> pnnx -> ncnn CPU parity smoke."""
+from __future__ import annotations
+import subprocess
+from pathlib import Path
+import ncnn
+import numpy as np
+import onnxruntime as ort
+from vits_onnx_export_smoke import main as export_and_check_onnx
+
+MODEL = Path("tiny-vits.onnx")
+
+def main() -> None:
+    export_and_check_onnx()
+    subprocess.run(
+        ["pnnx", str(MODEL), "inputshape=[2]", "inputshape2=[6]"],
+        check=True,
+    )
+    param = Path("tiny-vits.ncnn.param")
+    weights = Path("tiny-vits.ncnn.bin")
+    if not param.is_file() or not weights.is_file():
+        raise RuntimeError("pnnx did not produce both ncnn model files")
+
+    reference = ort.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
+    reference_names = [item.name for item in reference.get_outputs()]
+    with ncnn.Net() as net:
+        net.opt.use_vulkan_compute = False
+        net.opt.num_threads = 1
+        if net.load_param(str(param)) != 0 or net.load_model(str(weights)) != 0:
+            raise RuntimeError("ncnn failed to load converted VITS model")
+        input_names = list(net.input_names())
+        output_names = list(net.output_names())
+        if len(input_names) != 1:
+            raise RuntimeError(f"Expected one text input, got {input_names}")
+        if len(output_names) != len(reference_names):
+            raise RuntimeError(
+                f"Output count differs: ncnn={output_names}, ONNX={reference_names}"
+            )
+        for length in (2, 6):
+            tokens = np.arange(1, length + 1, dtype=np.int32)
+            expected_values = reference.run(
+                None, {reference.get_inputs()[0].name: tokens.astype(np.int64)}
+            )
+            expected = dict(zip(reference_names, expected_values))
+            with net.create_extractor() as extractor:
+                input_mat = ncnn.Mat(tokens)
+                if extractor.input(input_names[0], input_mat) != 0:
+                    raise RuntimeError(f"ncnn input failed at text length {length}")
+                actual = {}
+                for name in output_names:
+                    ret, output_mat = extractor.extract(name)
+                    if ret != 0:
+                        raise RuntimeError(
+                            f"ncnn extraction failed for {name} at length {length}"
+                        )
+                    actual[name] = np.array(output_mat).copy()
+                    del output_mat
+            if set(actual) != set(expected):
+                raise RuntimeError(
+                    f"Output names differ: ncnn={sorted(actual)}, "
+                    f"ONNX={sorted(expected)}"
+                )
+            for name in reference_names:
+                got, want = actual[name], expected[name]
+                if got.shape != want.shape:
+                    raise RuntimeError(
+                        f"{name} shape mismatch at {length}: "
+                        f"ncnn={got.shape}, ONNX={want.shape}"
+                    )
+                if not np.isfinite(got).all():
+                    raise RuntimeError(f"Non-finite ncnn output {name}")
+                np.testing.assert_allclose(
+                    got, want, rtol=4e-3, atol=4e-4,
+                    err_msg=f"ncnn mismatch for {name} at text length {length}",
+                )
+            print(f"PASS: ncnn CPU output parity at text length {length}")
+    print(
+        "PASS: synthetic ESPnet VITS converted through pnnx and ran on ncnn CPU "
+        "at token lengths 2 and 6; not a trained voice model or Android benchmark"
+    )
+
+if __name__ == "__main__":
+    main()
