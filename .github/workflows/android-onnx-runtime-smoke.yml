@@ -1,4 +1,4 @@
-name: Android ONNX Runtime physical-device smoke APK
+name: Android real DviTTS ONNX probe APK
 
 on:
   workflow_dispatch:
@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/android-onnx-runtime-smoke.yml'
       - 'settings.gradle.kts'
+      - 'app/src/main/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelInstaller.kt'
       - 'research/android-onnx-smoke-app/**'
 
 permissions:
@@ -14,8 +15,8 @@ permissions:
   actions: read
 
 jobs:
-  build-physical-device-smoke-apk:
-    name: Build isolated ONNX test APK for a real Android phone
+  build-real-model-probe-apk:
+    name: Build isolated Android APK for real DviTTS model
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -42,41 +43,24 @@ jobs:
       - name: Install Android 17 QPR2 SDK
         run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
 
-      - name: Download the exact tiny VITS graph from successful research run #57
-        uses: actions/download-artifact@v4
-        with:
-          name: pytorch-scalar-cpu-runtime-audit
-          repository: ${{ github.repository }}
-          run-id: 51200226351
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: downloaded-vits-artifact
-
-      - name: Stage graph in isolated test APK and record checksum
-        run: |
-          test -s downloaded-vits-artifact/tiny-vits.onnx
-          mkdir -p research/android-onnx-smoke-app/src/main/assets
-          cp downloaded-vits-artifact/tiny-vits.onnx research/android-onnx-smoke-app/src/main/assets/tiny-vits.onnx
-          sha256sum research/android-onnx-smoke-app/src/main/assets/tiny-vits.onnx | tee tiny-vits-physical-device.sha256
-
-      - name: Build isolated physical-device test APK
+      - name: Build isolated real-model Android probe APK
         run: gradle --no-daemon --stacktrace :android-onnx-smoke:assembleDebug
 
-      - name: Stage APK with stable filename
+      - name: Stage APK with stable filename and checksum
         run: |
           apk="$(find research/android-onnx-smoke-app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$apk"
-          cp "$apk" android-onnx-smoke-app-debug.apk
-          test -s android-onnx-smoke-app-debug.apk
-          sha256sum android-onnx-smoke-app-debug.apk | tee android-onnx-smoke-app-debug.apk.sha256
+          cp "$apk" android-dvitts-real-model-probe-debug.apk
+          test -s android-dvitts-real-model-probe-debug.apk
+          sha256sum android-dvitts-real-model-probe-debug.apk | tee android-dvitts-real-model-probe-debug.apk.sha256
 
-      - name: Upload physical-device test package
+      - name: Upload isolated real-model probe APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-onnx-physical-device-smoke
+          name: android-dvitts-real-model-probe
           path: |
-            android-onnx-smoke-app-debug.apk
-            android-onnx-smoke-app-debug.apk.sha256
-            tiny-vits-physical-device.sha256
+            android-dvitts-real-model-probe-debug.apk
+            android-dvitts-real-model-probe-debug.apk.sha256
             research/android-onnx-smoke-app/README.md
           if-no-files-found: error
           retention-days: 30
