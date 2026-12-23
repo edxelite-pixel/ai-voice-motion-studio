@@ -22,7 +22,7 @@ def notice_name(name: str) -> bool:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--aar", required=True, type=Path)
-    p.add_argument("--pom", required=True, type=Path)
+    p.add_argument("--pom", type=Path)
     p.add_argument("--output", required=True, type=Path)
     a = p.parse_args()
     with zipfile.ZipFile(a.aar) as z:
@@ -37,7 +37,7 @@ def main() -> int:
                         nested += [name + "!/" + n for n in sorted(j.namelist()) if notice_name(n)]
                 except zipfile.BadZipFile:
                     pass
-    pom = a.pom.read_text(encoding="utf-8", errors="replace")
+    pom = a.pom.read_text(encoding="utf-8", errors="replace") if a.pom else None
     lines = [
         "# ExecuTorch Android AAR inventory — v1.6.0 XNNPACK",
         "",
@@ -46,7 +46,7 @@ def main() -> int:
         "- Coordinate: org.pytorch:executorch-android:1.6.0",
         "- AAR: " + a.aar.name,
         "- AAR SHA-256: " + digest(a.aar),
-        "- POM SHA-256: " + digest(a.pom),
+        "- POM SHA-256: " + digest(a.pom) if a.pom else "- POM: not published with this S3 release artifact",
         "- AAR entries: " + str(len(names)),
         "",
         "## Native libraries",
@@ -58,7 +58,7 @@ def main() -> int:
     lines += ["", "## Nested JAR notice/license files", ""]
     lines += ["- " + n for n in nested] or ["- No matching files"]
     lines += ["", "## Maven POM", ""]
-    lines += ["    " + line for line in pom.splitlines()]
+    lines += ["    " + line for line in pom.splitlines()] if pom else ["- No POM supplied; inspect the pinned source release metadata instead."]
     lines += ["", "## Complete AAR entry list", ""]
     lines += ["- " + n for n in names]
     a.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
