@@ -24,14 +24,12 @@ jobs:
         run: |
           set -euo pipefail
           base="https://ossci-android.s3.amazonaws.com/executorch/release/1.6.0-xnnpack"
-          curl --fail --location --retry 3 "$base/executorch.aar" -o executorch-1.6.0-xnnpack.aar
+          curl --fail --location --retry 3 "$base/executorch.aar" -o executorch.aar
           curl --fail --location --retry 3 "$base/executorch.aar.sha256sums" -o executorch.aar.sha256sums
-          pom="https://repo1.maven.org/maven2/org/pytorch/executorch-android/1.6.0/executorch-android-1.6.0.pom"
-          curl --fail --location --retry 3 "$pom" -o executorch-android-1.6.0.pom
-          test -s executorch-1.6.0-xnnpack.aar
-          test -s executorch-android-1.6.0.pom
+          test -s executorch.aar
           cat executorch.aar.sha256sums
-          sha256sum executorch-1.6.0-xnnpack.aar
+          sha256sum -c executorch.aar.sha256sums
+          cp executorch.aar executorch-1.6.0-xnnpack.aar
 
       - name: Inventory archive contents and notices
         run: |
@@ -54,7 +52,6 @@ jobs:
             executorch-android-aar-inventory.md
             executorch-1.6.0-xnnpack.aar
             executorch.aar.sha256sums
-            executorch-android-1.6.0.pom
             executorch-native-needed.txt
           if-no-files-found: error
           retention-days: 30
