@@ -1,12 +1,21 @@
 # SPDX-License-Identifier: MIT
 """Research-only ESPnet VITS ONNX -> pnnx -> ncnn CPU parity smoke."""
 from __future__ import annotations
+import importlib.util
 import subprocess
 from pathlib import Path
 import ncnn
 import numpy as np
 import onnxruntime as ort
-from vits_onnx_export_smoke import main as export_and_check_onnx
+
+ROOT = Path(__file__).resolve().parents[2]
+EXPORT_SMOKE = ROOT / "research/torch_source_build/tests/vits_onnx_export_smoke.py"
+_spec = importlib.util.spec_from_file_location("vits_onnx_export_smoke", EXPORT_SMOKE)
+if _spec is None or _spec.loader is None:
+    raise RuntimeError(f"Cannot load ONNX smoke fixture: {EXPORT_SMOKE}")
+_export_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_export_module)
+export_and_check_onnx = _export_module.main
 
 MODEL = Path("tiny-vits.onnx")
 
