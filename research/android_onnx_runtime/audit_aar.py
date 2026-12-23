@@ -59,7 +59,8 @@ def main():
     lines += ["- " + item for item in embedded] or ["- No matching files found"]
     lines += ["", "## Licence/notice files inside JARs", ""]
     lines += ["- " + item for item in jar_entries] or ["- No matching files found"]
-    lines += ["", "## Maven POM declarations", "", "    " + line for line in pom_text[:30000].splitlines()]
+    lines += ["", "## Maven POM declarations", ""]
+    lines += ["    " + line for line in pom_text[:30000].splitlines()]
     lines += ["", "## Complete AAR entry list", ""]
     lines += ["- " + item for item in names]
     args.output.parent.mkdir(parents=True, exist_ok=True)
