@@ -6,6 +6,7 @@ import importlib.util
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import torch
 from executorch.backends.xnnpack.partition.xnnpack_partitioner import XnnpackPartitioner
@@ -61,47 +62,52 @@ def main():
     wrapper = TupleOutputWrapper(vits_wrapper).eval()
 
     sample = (torch.tensor([1, 2], dtype=torch.long),)
-    with torch.no_grad():
-        eager = wrapper(*sample)
-    if len(eager) != 3:
-        raise RuntimeError(f"Unexpected VITS output count: {len(eager)}")
+    # The pinned ESPnet-ONNX wrapper always constructs randn_like(m_p), even
+    # when noise_scale=0. At zero scale that random term contributes exactly
+    # zero, so substitute zeros_like during this deterministic smoke. This
+    # avoids introducing an unsupported random operator into the inference graph.
+    with patch.object(torch, "randn_like", torch.zeros_like):
+        with torch.no_grad():
+            eager = wrapper(*sample)
+        if len(eager) != 3:
+            raise RuntimeError(f"Unexpected VITS output count: {len(eager)}")
 
-    exported = export(
-        wrapper,
-        sample,
-        dynamic_shapes={"text": {0: Dim.DYNAMIC}},
-        strict=False,
-    )
-    edge = to_edge_transform_and_lower(
-        exported,
-        partitioner=[XnnpackPartitioner()],
-        transform_passes=get_transform_passes(),
-    )
-    program = edge.to_executorch()
+        exported = export(
+            wrapper,
+            sample,
+            dynamic_shapes={"text": {0: Dim.DYNAMIC}},
+            strict=False,
+        )
+        edge = to_edge_transform_and_lower(
+            exported,
+            partitioner=[XnnpackPartitioner()],
+            transform_passes=get_transform_passes(),
+        )
+        program = edge.to_executorch()
 
-    with tempfile.TemporaryDirectory() as temp:
-        pte = Path(temp) / "synthetic-vits-xnnpack.pte"
-        pte.write_bytes(program.buffer)
-        runtime_program = Runtime.get().load_program(str(pte))
-        method = runtime_program.load_method("forward")
-        tested = []
-        for length in (2, 6):
-            tokens = torch.arange(1, length + 1, dtype=torch.long)
-            with torch.no_grad():
-                expected = wrapper(tokens)
-            actual = method.execute([tokens])
-            if len(actual) != 3:
-                raise RuntimeError(f"Expected 3 outputs, got {len(actual)}")
-            for index, (got, want) in enumerate(zip(actual, expected)):
-                torch.testing.assert_close(
-                    got, want, rtol=3e-3, atol=3e-4,
-                    msg=f"ExecuTorch output {index} mismatch at token length {length}",
-                )
-                if not torch.isfinite(got).all():
-                    raise RuntimeError(f"Non-finite ExecuTorch output {index}")
-            tested.append(length)
-        out = Path(os.environ.get("GITHUB_WORKSPACE", ".")) / "synthetic-vits-xnnpack.pte"
-        out.write_bytes(program.buffer)
+        with tempfile.TemporaryDirectory() as temp:
+            pte = Path(temp) / "synthetic-vits-xnnpack.pte"
+            pte.write_bytes(program.buffer)
+            runtime_program = Runtime.get().load_program(str(pte))
+            method = runtime_program.load_method("forward")
+            tested = []
+            for length in (2, 6):
+                tokens = torch.arange(1, length + 1, dtype=torch.long)
+                with torch.no_grad():
+                    expected = wrapper(tokens)
+                actual = method.execute([tokens])
+                if len(actual) != 3:
+                    raise RuntimeError(f"Expected 3 outputs, got {len(actual)}")
+                for index, (got, want) in enumerate(zip(actual, expected)):
+                    torch.testing.assert_close(
+                        got, want, rtol=3e-3, atol=3e-4,
+                        msg=f"ExecuTorch output {index} mismatch at token length {length}",
+                    )
+                    if not torch.isfinite(got).all():
+                        raise RuntimeError(f"Non-finite ExecuTorch output {index}")
+                tested.append(length)
+            out = Path(os.environ.get("GITHUB_WORKSPACE", ".")) / "synthetic-vits-xnnpack.pte"
+            out.write_bytes(program.buffer)
 
     print(
         "PASS: synthetic ESPnet VITS exported to ExecuTorch XNNPACK and host "
