@@ -113,8 +113,12 @@ object VerifiedModelInstaller {
             }
 
             val modelRoot = locateModelRoot(staging)
-            val verified = verifyManifest(modelRoot)
-            require(verified > 0) { "Model manifest did not contain any verifiable files." }
+            val manifestFiles = verifyManifest(modelRoot)
+            val requiredFiles = verifyDviTtsNanoLayout(modelRoot)
+            require(requiredFiles.all { it in manifestFiles }) {
+                "Model manifest does not cover every required DviTTS-Nano file."
+            }
+            val verified = manifestFiles.size
 
             // Keep the old installation untouched until the candidate is fully verified.
             if (targetDirectory.exists()) {
@@ -168,8 +172,46 @@ object VerifiedModelInstaller {
         return root
     }
 
+    /**
+     * Validate the actual DviTTS-Nano phone package contract used by the pinned Kotlin/Python runners:
+     * config-declared ONNX graphs plus tokenizer, text map, constants and preset-voice assets.
+     */
+    private fun verifyDviTtsNanoLayout(root: File): Set<String> {
+        val required = linkedSetOf("config.json", "manifest.json", "tokenizer.json", "text_map.json",
+            "consts.npz", "voices/index.json")
+        val voiceFiles = File(root, "voices").listFiles()
+            ?.filter { it.isFile && it.extension.equals("npz", ignoreCase = true) }.orEmpty()
+        require(voiceFiles.isNotEmpty()) { "Model package is missing preset voice .npz files." }
+        required += voiceFiles.map { "voices/${it.name}" }
+
+        val config = File(root, "config.json").readText(Charsets.UTF_8)
+        val filesObject = Regex(""""files"\\s*:\\s*\\{([^}]*)}""")
+            .find(config)?.groupValues?.get(1)
+            ?: throw IllegalArgumentException("config.json is missing its files object.")
+        val declared = Regex(""""([a-zA-Z0-9_]+)"\\s*:\\s*"([^"]+)"""")
+            .findAll(filesObject)
+            .associate { it.groupValues[1] to it.groupValues[2] }
+        for (key in listOf("s1", "mf", "dec", "wm", "vad")) {
+            val name = declared[key]
+                ?: throw IllegalArgumentException("config.json is missing required model file: $key")
+            require(name.endsWith(".onnx", ignoreCase = true)) {
+                "config.json has an unexpected file type for $key."
+            }
+            val relative = safeRelativePath(name)
+            require(File(root, relative).isFile) { "Required DviTTS-Nano graph is missing: $name" }
+            required += relative
+        }
+        for (name in required) {
+            val file = File(root, name).canonicalFile
+            require(file.toPath().startsWith(root.canonicalFile.toPath()) && file.isFile) {
+                "Required DviTTS-Nano asset is missing or unsafe: $name"
+            }
+        }
+        return required
+    }
+
     /** Supports the publisher manifest shape: { "path": { "md5": "...", "laptop_only": true } }. */
-    private fun verifyManifest(root: File): Int {
+    private fun verifyManifest(root: File): Set<String> {
         val manifestFile = File(root, "manifest.json")
         val json = manifestFile.readText(Charsets.UTF_8)
         val entryPattern = Regex(
@@ -178,7 +220,7 @@ object VerifiedModelInstaller {
         )
         val md5Pattern = Regex(""""md5"\s*:\s*"([0-9a-fA-F]{32})"""")
         val laptopPattern = Regex(""""laptop_only"\s*:\s*true""")
-        var checked = 0
+        val checked = linkedSetOf<String>()
         for (match in entryPattern.findAll(json)) {
             val name = match.groupValues[1].replace("\\/", "/")
             val metadata = match.groupValues[2]
@@ -194,9 +236,9 @@ object VerifiedModelInstaller {
             }
             require(file.isFile) { "Model file is missing: $name" }
             require(md5(file).equals(md5, ignoreCase = true)) { "Model file failed MD5 verification: $name" }
-            checked++
+            checked += relative
         }
-        require(checked > 0) { "Could not parse any model file checksums from manifest.json." }
+        require(checked.isNotEmpty()) { "Could not parse any model file checksums from manifest.json." }
         return checked
     }
 
