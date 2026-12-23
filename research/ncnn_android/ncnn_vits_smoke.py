@@ -18,6 +18,52 @@ _spec.loader.exec_module(_export_module)
 export_and_check_onnx = _export_module.main
 
 MODEL = Path("tiny-vits.onnx")
+DIAGNOSTIC = Path("tiny-vits-onnx-graph-diagnostic.txt")
+
+def diagnose_onnx_graph() -> None:
+    """Write a compact, reproducible graph inventory before invoking pnnx."""
+    import onnx
+    from collections import Counter
+
+    model = onnx.load(str(MODEL))
+    graph = model.graph
+    counts = Counter(node.op_type for node in graph.node)
+    lines = [
+        f"IR version: {model.ir_version}",
+        "Opsets: " + ", ".join(
+            f"{item.domain or 'ai.onnx'}={item.version}"
+            for item in model.opset_import
+        ),
+        "Graph inputs: " + ", ".join(
+            f"{item.name}:{[d.dim_value or d.dim_param for d in item.type.tensor_type.shape.dim]}"
+            for item in graph.input
+        ),
+        "Graph outputs: " + ", ".join(item.name for item in graph.output),
+        "Operator counts: " + ", ".join(
+            f"{name}={count}" for name, count in sorted(counts.items())
+        ),
+        "",
+        "Node inventory (index | domain | op | name | inputs -> outputs):",
+    ]
+    focus_ops = {
+        "Erf", "Expand", "Gather", "Slice", "ConstantOfShape",
+        "RandomNormalLike", "CumSum", "GatherElements",
+    }
+    for index, node in enumerate(graph.node):
+        if node.op_type in focus_ops:
+            lines.append(
+                f"{index} | {node.domain or 'ai.onnx'} | {node.op_type} | "
+                f"{node.name or '<unnamed>'} | {list(node.input)} -> {list(node.output)}"
+            )
+    try:
+        inferred = onnx.shape_inference.infer_shapes(model)
+        inferred_path = Path("tiny-vits-inferred.onnx")
+        onnx.save(inferred, str(inferred_path))
+        lines.append(f"Shape inference: PASS; saved {inferred_path}")
+    except Exception as exc:
+        lines.append(f"Shape inference: FAIL; {type(exc).__name__}: {exc}")
+    DIAGNOSTIC.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    print(DIAGNOSTIC.read_text(encoding="utf-8"))
 
 def main() -> None:
     export_and_check_onnx()
