@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AI-Voice-Motion-Studio"
-include(":app")
+include(":app", ":android-onnx-smoke")
+project(":android-onnx-smoke").projectDir = file("research/android-onnx-smoke-app")
