@@ -1,0 +1,60 @@
+name: ExecuTorch Android AAR licence inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/executorch-aar-audit.yml'
+      - 'research/executorch_android/**'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Inventory ExecuTorch 1.6.0 Android XNNPACK AAR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Download exact AAR, checksum and Maven POM
+        run: |
+          set -euo pipefail
+          base="https://ossci-android.s3.amazonaws.com/executorch/release/1.6.0-xnnpack"
+          curl --fail --location --retry 3 "$base/executorch.aar" -o executorch-1.6.0-xnnpack.aar
+          curl --fail --location --retry 3 "$base/executorch.aar.sha256sums" -o executorch.aar.sha256sums
+          pom="https://repo1.maven.org/maven2/org/pytorch/executorch-android/1.6.0/executorch-android-1.6.0.pom"
+          curl --fail --location --retry 3 "$pom" -o executorch-android-1.6.0.pom
+          test -s executorch-1.6.0-xnnpack.aar
+          test -s executorch-android-1.6.0.pom
+          cat executorch.aar.sha256sums
+          sha256sum executorch-1.6.0-xnnpack.aar
+
+      - name: Inventory archive contents and notices
+        run: |
+          python3 research/executorch_android/audit_aar.py \
+            --aar executorch-1.6.0-xnnpack.aar \
+            --pom executorch-android-1.6.0.pom \
+            --output executorch-android-aar-inventory.md
+          mkdir -p native-inspection
+          unzip -q executorch-1.6.0-xnnpack.aar -d native-inspection
+          find native-inspection -name '*.so' -print0 | while IFS= read -r -d '' lib; do
+            echo "### $lib" >> executorch-native-needed.txt
+            readelf -d "$lib" | grep NEEDED >> executorch-native-needed.txt || true
+          done
+
+      - name: Upload exact audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: executorch-android-aar-inventory
+          path: |
+            executorch-android-aar-inventory.md
+            executorch-1.6.0-xnnpack.aar
+            executorch.aar.sha256sums
+            executorch-android-1.6.0.pom
+            executorch-native-needed.txt
+          if-no-files-found: error
+          retention-days: 30
