@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MIT
+"""Probe real VITS graph nodes individually through PNNX (diagnostic only)."""
+from __future__ import annotations
+
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+import onnx
+from onnx import helper
+
+MODEL = Path("tiny-vits-inferred.onnx")
+ROOT = Path("pnnx-real-node-probe")
+FOCUS = {
+    "Erf", "LayerNormalization", "Expand", "CumSum", "Gather",
+    "GatherElements", "Slice", "RandomNormalLike", "ConstantOfShape",
+}
+MAX_NODES_PER_OP = 100
+
+
+def concrete_shape(value_info):
+    tensor_type = value_info.type.tensor_type
+    if not tensor_type.HasField("shape"):
+        return None
+    dims = []
+    for dim in tensor_type.shape.dim:
+        dims.append(int(dim.dim_value) if dim.dim_value > 0 else 2)
+    return dims
+
+
+def pnnx_dtype(elem_type):
+    mapping = {
+        onnx.TensorProto.FLOAT: "f32",
+        onnx.TensorProto.DOUBLE: "f64",
+        onnx.TensorProto.FLOAT16: "f16",
+        onnx.TensorProto.INT64: "i64",
+        onnx.TensorProto.INT32: "i32",
+        onnx.TensorProto.INT16: "i16",
+        onnx.TensorProto.INT8: "i8",
+        onnx.TensorProto.UINT8: "u8",
+        onnx.TensorProto.BOOL: "bool",
+    }
+    return mapping.get(elem_type)
+
+
+def main():
+    model = onnx.load(str(MODEL))
+    info = {}
+    for value in [*model.graph.input, *model.graph.value_info, *model.graph.output]:
+        info[value.name] = value
+    initializers = {item.name: item for item in model.graph.initializer}
+    counts = Counter(node.op_type for node in model.graph.node if node.op_type in FOCUS)
+    report = [
+        "PNNX real VITS node isolation probe",
+        "Each selected node is wrapped as a one-node ONNX graph with inferred input shapes.",
+        "This diagnoses node-level conversion; it does not prove full graph compatibility.",
+        "Selected node counts: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())),
+        "",
+    ]
+    ROOT.mkdir(exist_ok=True)
+    index = 0
+
+    for graph_index, node in enumerate(model.graph.node):
+        if node.op_type not in FOCUS:
+            continue
+        if counts[node.op_type] > MAX_NODES_PER_OP:
+            report.append(f"SKIP {graph_index} {node.op_type}: per-op limit exceeded")
+            continue
+
+        graph_inputs = []
+        graph_outputs = []
+        node_initializers = []
+        shape_args = []
+        unsupported_reason = None
+
+        for input_name in node.input:
+            if not input_name or input_name in initializers:
+                if input_name in initializers:
+                    node_initializers.append(initializers[input_name])
+                continue
+            value = info.get(input_name)
+            if value is None:
+                unsupported_reason = f"missing inferred input metadata: {input_name}"
+                break
+            shape = concrete_shape(value)
+            elem_type = value.type.tensor_type.elem_type
+            dtype = pnnx_dtype(elem_type)
+            if shape is None or dtype is None:
+                unsupported_reason = f"unknown input shape/type: {input_name}"
+                break
+            graph_inputs.append(helper.make_tensor_value_info(input_name, elem_type, shape))
+            key = "inputshape" if not shape_args else f"inputshape{len(shape_args) + 1}"
+            shape_args.append(f"{key}=[{','.join(map(str, shape))}]{dtype}")
+
+        if unsupported_reason is None:
+            for output_name in node.output:
+                if not output_name:
+                    continue
+                value = info.get(output_name)
+                if value is None:
+                    unsupported_reason = f"missing inferred output metadata: {output_name}"
+                    break
+                shape = concrete_shape(value)
+                elem_type = value.type.tensor_type.elem_type
+                if shape is None:
+                    unsupported_reason = f"unknown output shape: {output_name}"
+                    break
+                graph_outputs.append(
+                    helper.make_tensor_value_info(output_name, elem_type, shape)
+                )
+
+        if unsupported_reason or not graph_outputs:
+            report.append(f"SKIP {graph_index} {node.op_type}: {unsupported_reason or 'no outputs'}")
+            continue
+
+        index += 1
+        case_dir = ROOT / f"{index:03d}-{node.op_type.lower()}"
+        case_dir.mkdir(parents=True, exist_ok=True)
+        graph = helper.make_graph(
+            [node], f"vits_node_{graph_index}", graph_inputs, graph_outputs,
+            initializer=node_initializers,
+        )
+        imports = [helper.make_opsetid(item.domain, item.version) for item in model.opset_import]
+        mini = helper.make_model(graph, producer_name="vits-node-isolation", opset_imports=imports)
+        mini.ir_version = min(model.ir_version, 9)
+        model_path = case_dir / "node.onnx"
+        onnx.save(mini, str(model_path))
+        command = ["pnnx", str(model_path.resolve()), *shape_args]
+        try:
+            result = subprocess.run(
+                command, cwd=case_dir, text=True, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, timeout=25, check=False,
+            )
+            output = result.stdout or ""
+            (case_dir / "pnnx.log").write_text(output, encoding="utf-8")
+            ok = (
+                result.returncode == 0
+                and (case_dir / "node.ncnn.param").is_file()
+                and (case_dir / "node.ncnn.bin").is_file()
+            )
+            report.append(
+                f"{'PASS' if ok else 'FAIL'} graph_node={graph_index} "
+                f"op={node.op_type} name={node.name or '<unnamed>'} "
+                f"exit={result.returncode} inputs={len(graph_inputs)} "
+                f"outputs={len(graph_outputs)}"
+            )
+            if not ok:
+                needles = ("not supported", "unsupported", "error", "exception", "stoi", "terminate called")
+                interesting = [line.strip() for line in output.splitlines()
+                               if any(term in line.lower() for term in needles)]
+                report.extend(f"  diagnostic: {line}" for line in interesting[-5:])
+        except subprocess.TimeoutExpired:
+            report.append(
+                f"TIMEOUT graph_node={graph_index} op={node.op_type} "
+                f"name={node.name or '<unnamed>'}"
+            )
+
+    text = "\n".join(report) + "\n"
+    (ROOT / "report.txt").write_text(text, encoding="utf-8")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()
