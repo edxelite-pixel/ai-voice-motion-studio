@@ -1,0 +1,187 @@
+name: DviTTS-Nano official phone-only model package audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dvitts-nano-phone-model-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-phone-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out audit workflow
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Hugging Face download CLI
+        run: |
+          python -m pip install --upgrade huggingface_hub
+          hf --help >/dev/null
+
+      - name: Download official phone-only DviTTS-Nano snapshot
+        env:
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: |
+          hf download prakharkhatri/dvitts-nano \
+            --local-dir dvitts-phone-model \
+            --exclude "*.gguf" \
+            --exclude "wm_fp32.onnx" \
+            --exclude "dec_lite_fp32.onnx"
+
+      - name: Verify real package manifest, config, required assets and build package hash
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          root = pathlib.Path("dvitts-phone-model").resolve()
+          report = ["DviTTS-Nano official phone-only package audit", "Repository: prakharkhatri/dvitts-nano", "Snapshot: current main at download time", ""]
+          errors = []
+
+          def sha256_file(path):
+              h = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          def safe_rel(value):
+              p = pathlib.PurePosixPath(value)
+              if p.is_absolute() or not p.parts or any(part in ("", ".", "..") for part in p.parts) or "\\\\" in value or "\\x00" in value:
+                  raise ValueError(f"Unsafe relative path in manifest/config: {value!r}")
+              return p
+
+          files = sorted(p for p in root.rglob("*") if p.is_file() and ".cache" not in p.relative_to(root).parts)
+          if not files:
+              raise SystemExit("No downloaded model files found")
+          manifests = [p for p in files if p.name == "manifest.json"]
+          configs = [p for p in files if p.name == "config.json"]
+          if len(manifests) != 1:
+              errors.append(f"Expected exactly one manifest.json, found {len(manifests)}")
+          if len(configs) != 1:
+              errors.append(f"Expected exactly one config.json, found {len(configs)}")
+
+          report += [f"Downloaded files (excluding HF cache): {len(files)}",
+                     f"Total downloaded bytes: {sum(p.stat().st_size for p in files)}",
+                     "Downloaded file inventory:"]
+          report += [f"{p.stat().st_size:>14}  {p.relative_to(root).as_posix()}" for p in files]
+
+          if len(manifests) == 1 and len(configs) == 1:
+              manifest_path, config_path = manifests[0], configs[0]
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+              config = json.loads(config_path.read_text(encoding="utf-8"))
+              if not isinstance(manifest, dict):
+                  errors.append("manifest.json is not a JSON object")
+                  manifest = {}
+              base = manifest_path.parent
+              checked, skipped, missing, mismatched = [], [], [], []
+              for rel, value in manifest.items():
+                  try:
+                      relpath = safe_rel(rel)
+                  except ValueError as exc:
+                      errors.append(str(exc))
+                      continue
+                  expected = value.get("md5") if isinstance(value, dict) else value
+                  target = (base / pathlib.Path(*relpath.parts)).resolve()
+                  if not target.is_relative_to(root):
+                      errors.append(f"Manifest path escapes download root: {rel}")
+                      continue
+                  if not target.is_file():
+                      if isinstance(value, dict) and value.get("laptop_only") is True:
+                          skipped.append(rel)
+                      else:
+                          missing.append(rel)
+                      continue
+                  actual = hashlib.md5(target.read_bytes()).hexdigest()
+                  if not isinstance(expected, str) or actual.lower() != expected.lower():
+                      mismatched.append((rel, expected, actual))
+                  else:
+                      checked.append(rel)
+
+              report += ["", f"Manifest entries checked: {len(checked)}",
+                         f"Absent laptop_only entries skipped: {len(skipped)}",
+                         f"Missing required manifest entries: {len(missing)}",
+                         f"MD5 mismatches: {len(mismatched)}"]
+              report += ["Skipped laptop-only entries:", *(skipped or ["(none)"])]
+              if missing: errors.append("Missing manifest files: " + repr(missing[:50]))
+              if mismatched: errors.append("Manifest MD5 mismatches: " + repr(mismatched[:20]))
+
+              required = ["tokenizer.json", "text_map.json", "frontend_numwords.json", "consts.npz", "voices/index.json"]
+              for name in required:
+                  if not (base / name).is_file():
+                      errors.append(f"Required asset missing: {name}")
+              voice_files = list((base / "voices").glob("*.npz")) if (base / "voices").is_dir() else []
+              if not voice_files:
+                  errors.append("No voices/*.npz embedding found")
+
+              file_map = config.get("files")
+              if not isinstance(file_map, dict):
+                  errors.append("config.json has no object-valued 'files' map")
+                  file_map = {}
+              graph_paths = []
+              for key in ("s1", "mf", "dec", "wm", "vad"):
+                  value = file_map.get(key)
+                  if not isinstance(value, str) or not value:
+                      errors.append(f"config.json missing ONNX graph mapping: files.{key}")
+                      continue
+                  try:
+                      relpath = safe_rel(value)
+                  except ValueError as exc:
+                      errors.append(str(exc))
+                      continue
+                  graph = (config_path.parent / pathlib.Path(*relpath.parts)).resolve()
+                  if not graph.is_relative_to(root) or not graph.is_file() or graph.suffix.lower() != ".onnx":
+                      errors.append(f"Invalid/missing config graph {key}: {value}")
+                  else:
+                      graph_paths.append(value)
+
+              manifest_names = set(manifest)
+              for name in required + [p.relative_to(base).as_posix() for p in voice_files] + graph_paths:
+                  if name not in manifest_names:
+                      errors.append(f"Required asset not covered by manifest: {name}")
+
+          # Verify that the phone-only exclusions were actually applied.
+          excluded = [p.relative_to(root).as_posix() for p in files
+                      if p.name.endswith(".gguf") or p.name in ("wm_fp32.onnx", "dec_lite_fp32.onnx")]
+          report += ["", "Phone-only exclusion check:", *(excluded or ["PASS: no excluded laptop-only filenames found"])]
+          if excluded:
+              errors.append("Phone-only download still contains excluded laptop-only files")
+
+          # Create a reproducible package archive for a stable SHA-256 record.
+          package = pathlib.Path("dvitts-nano-phone-only-audit.zip")
+          with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for path in files:
+                  z.write(path, path.relative_to(root).as_posix())
+          digest = sha256_file(package)
+          pathlib.Path("phone-package-sha256.txt").write_text(
+              f"{digest}  {package.name}\\n", encoding="utf-8")
+          report += ["", f"Repacked ZIP bytes: {package.stat().st_size}",
+                     f"Repacked ZIP SHA-256: {digest}",
+                     "Note: this is a locally repacked snapshot archive, not an upstream-published ZIP."]
+          pathlib.Path("phone-model-audit.txt").write_text("\\n".join(report) + "\\n", encoding="utf-8")
+          if errors:
+              pathlib.Path("phone-model-errors.txt").write_text("\\n".join(errors) + "\\n", encoding="utf-8")
+              raise SystemExit("\\n".join(errors))
+          print("\\n".join(report[-12:]))
+          print("PASS: downloaded phone-only snapshot passed manifest MD5 and required-layout checks.")
+          PY
+
+      - name: Upload audit evidence only (do not redistribute model binaries)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dvitts-nano-phone-only-model-audit
+          path: |
+            phone-package-sha256.txt
+            phone-model-audit.txt
+            phone-model-errors.txt
+          if-no-files-found: warn
+          retention-days: 30
