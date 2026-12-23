@@ -54,6 +54,7 @@ def main():
         "PNNX real VITS node isolation probe",
         "Each selected node is wrapped as a one-node ONNX graph with inferred input shapes.",
         "Multi-input shapes are passed as one PNNX inputshape profile; inputshape2 is reserved for alternate profiles.",
+        "For isolated probes only, ONNX BOOL tensor ports are represented as int32 because PNNX rejects BOOL elem_type=9; production ONNX is unchanged.",
         "This diagnoses node-level conversion; it does not prove full graph compatibility.",
         "Selected node counts: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())),
         "",
@@ -90,11 +91,20 @@ def main():
                 break
             shape = concrete_shape(value)
             elem_type = value.type.tensor_type.elem_type
-            dtype = pnnx_dtype(elem_type)
+            # PNNX's ONNX reader rejects BOOL tensors (ONNX elem_type=9).
+            # For isolated routing/slicing diagnostics only, BOOL values are
+            # represented as int32; this does not alter the production model.
+            probe_elem_type = (
+                onnx.TensorProto.INT32
+                if elem_type == onnx.TensorProto.BOOL else elem_type
+            )
+            dtype = pnnx_dtype(probe_elem_type)
             if shape is None or dtype is None:
                 unsupported_reason = f"unknown input shape/type: {input_name}"
                 break
-            graph_inputs.append(helper.make_tensor_value_info(input_name, elem_type, shape))
+            graph_inputs.append(
+                helper.make_tensor_value_info(input_name, probe_elem_type, shape)
+            )
             input_shape_specs.append(f"[{','.join(map(str, shape))}]{dtype}")
 
         if unsupported_reason is None:
@@ -107,11 +117,17 @@ def main():
                     break
                 shape = concrete_shape(value)
                 elem_type = value.type.tensor_type.elem_type
+                probe_elem_type = (
+                    onnx.TensorProto.INT32
+                    if elem_type == onnx.TensorProto.BOOL else elem_type
+                )
                 if shape is None:
                     unsupported_reason = f"unknown output shape: {output_name}"
                     break
                 graph_outputs.append(
-                    helper.make_tensor_value_info(output_name, elem_type, shape)
+                    helper.make_tensor_value_info(
+                        output_name, probe_elem_type, shape
+                    )
                 )
 
         if unsupported_reason or not graph_outputs:
