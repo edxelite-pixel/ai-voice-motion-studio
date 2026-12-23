@@ -619,3 +619,13 @@ The installed Android TTS provider and its voices are third-party components gov
 - Audit evidence artifact ID: `17647646109` (report/hash only; model binaries were not redistributed).
 - This validates real package structure and manifest integrity, but not yet actual Android ONNX inference with this exact snapshot, model/voice redistribution rights, or ONNX Runtime native SBOM/licence closure. The isolated helper remains disconnected from production UI/TTS; production still uses the installed Android TTS provider.
 - Next: use the exact pinned snapshot and ZIP hash for an isolated Android import + offline inference test, while separately resolving model/voice asset rights and the ONNX Runtime native component inventory. Do not integrate into production before those gates pass.
+
+### Real DviTTS archive installer + ONNX graph validation (2026-12-23)
+
+- Workflow run 51299167227 passed on commit f68e9c52e4ca8d132cf710ac9efe5529f1a606c8. The actual 214 MB phone-only archive from Hugging Face revision 64d8dc359770a59ec46cbc1a1d2e19390119330f passed the Kotlin VerifiedModelInstaller test.
+- Added a pinned ONNX 1.19.0 static audit; all five config-declared real graphs passed ONNX checker validation and their input/output metadata was captured.
+- This does not yet prove Android ONNX Runtime can load/execute these graphs or generate speech end-to-end. No production TTS integration was made.
+- Detected that ZIP timestamps/metadata made the locally repacked archive SHA-256 vary between runs even though the ZIP byte count matched. The audit workflow now fixes ZIP timestamps, permissions and compression settings; the reproducibility re-run is pending. Do not use either earlier varying ZIP hash as a permanent package pin.
+- Audit report/hash artifact ID: 17648610784; no model binaries were uploaded.
+- Next: confirm repeatable package hash, then build an isolated Android model-probe flow to load the five real ONNX sessions and proceed to actual CPU inference. Keep model/voice redistribution and ONNX Runtime native SBOM/licence gates open. Production app remains unchanged and uses Android system TTS.
+- Detailed record: docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md.
