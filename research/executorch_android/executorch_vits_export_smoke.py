@@ -36,8 +36,8 @@ class TupleOutputWrapper(torch.nn.Module):
 
     def forward(self, text):
         # Keep the output sequence length symbolic and tied to the text length.
-        # The stochastic duration predictor creates a data-dependent output size,
-        # which this ExecuTorch export smoke intentionally tests separately.
+        # The stochastic duration predictor creates a data-dependent output size.
+        # This smoke bypasses it to isolate dynamic text-shape export and runtime.
         durations = torch.ones(
             (1, 1, text.shape[0]), dtype=torch.float32, device=text.device
         )
