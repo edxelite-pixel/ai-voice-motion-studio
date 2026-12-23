@@ -62,11 +62,12 @@ def diagnose_onnx_graph() -> None:
         lines.append(f"Shape inference: PASS; saved {inferred_path}")
     except Exception as exc:
         lines.append(f"Shape inference: FAIL; {type(exc).__name__}: {exc}")
-    DIAGNOSTIC.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    DIAGNOSTIC.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(DIAGNOSTIC.read_text(encoding="utf-8"))
 
 def main() -> None:
     export_and_check_onnx()
+    diagnose_onnx_graph()
     # VITS text tokens are int64. Tell pnnx the real input dtype for both lengths.
     subprocess.run(
         ["pnnx", str(MODEL), "inputshape=[2]i64", "inputshape2=[6]i64"],
