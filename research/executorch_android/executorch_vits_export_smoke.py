@@ -69,7 +69,7 @@ def main():
     exported = export(
         wrapper,
         sample,
-        dynamic_shapes={"text": {0: Dim("token_length", min=2, max=6)}},
+        dynamic_shapes={"text": {0: Dim.DYNAMIC}},
         strict=False,
     )
     edge = to_edge_transform_and_lower(
