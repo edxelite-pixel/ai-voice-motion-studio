@@ -91,11 +91,12 @@ Added `app/src/test/java/com/edxelite/aivoicemotionstudio/model/VerifiedModelIns
 - Added .github/scripts/audit_dvitts_onnx_graphs.py using pinned ONNX 1.19.0. All five config-declared graphs passed onnx.checker.check_model: s1_q8e4.onnx, mf_q4_a4.onnx, dec_lite_i8.onnx, wm_q8.onnx, and silero_vad.onnx. The audit records each graph's inputs, outputs, shapes, opsets, node count and initializer count.
 - This is graph-format/static validation only. It does not prove ONNX Runtime 1.32.0 can load or execute these exact graphs on Android, and it does not yet prove the complete DviTTS speech pipeline.
 - Important reproducibility finding: the ZIP size remained 214,071,159 bytes but its SHA-256 differed between two workflow runs because ZIP entry timestamps/metadata were inherited from downloaded files. The hash from run 51299167227 is therefore not accepted as a stable package pin.
-- The workflow was corrected to write sorted entries with fixed timestamps, fixed Unix file mode, and explicit compression settings. A fresh run is pending to verify that the archive hash is repeatable.
+- The workflow was corrected to write sorted entries with fixed timestamps, fixed Unix file mode, and explicit compression settings. Run 51300014663 passed the explicit reproducibility pin for this exact model revision.
 - Audit artifact for run 51299167227: dvitts-nano-phone-only-model-audit, ID 17648610784 (reports and hash only; no model binaries).
 
 ## Updated boundary
 
 - Real package layout, publisher MD5s, Kotlin installer compatibility, and ONNX graph-file validity have now passed in CI.
-- Still outstanding: repeatable archive hash confirmation, Android ONNX Runtime session loading/execution on a physical phone with this exact model, offline end-to-end speech generation, model/voice asset redistribution rights, and exact ONNX Runtime native SBOM/licence closure.
+- The repeatable archive hash is now pinned for this exact model revision: 214,072,079 bytes; SHA-256 cf639350a59f88aadee224a6954ef49468f43fce485a2da91edc6c9f8b9e3389. Run 51300014663 passed that explicit pin check and reran the real Kotlin installer test. This is a locally repacked ZIP hash, not an upstream-hosted ZIP hash.
+- Still outstanding: Android ONNX Runtime session loading/execution on a physical phone with this exact model, offline end-to-end speech generation, model/voice asset redistribution rights, and exact ONNX Runtime native SBOM/licence closure.
 - Keep the installer and runtime isolated from production UI/TTS until those separate gates pass.
