@@ -111,11 +111,12 @@ class VerifiedModelInstallerTest {
             "vad.onnx" to "synthetic vad graph"
         )
         val config = """{"name":"test","files":{"s1":"s1.onnx","mf":"mf.onnx","dec":"dec.onnx","wm":"wm.onnx","vad":"vad.onnx"}}"""
-        val manifest = assets.entries.joinToString(prefix = "{", postfix = "}") { (name, value) ->
+        val manifestEntries = assets.entries.map { (name, value) ->
             val md5 = MessageDigest.getInstance("MD5").digest(value.toByteArray())
                 .joinToString("") { "%02x".format(it) }
             "\"$name\":{\"md5\":\"$md5\"}"
-        }
+        } + "\"dec_lite_fp32.onnx\":{\"md5\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"laptop_only\":true}"
+        val manifest = manifestEntries.joinToString(prefix = "{", postfix = "}")
         val files = linkedMapOf("dvitts/config.json" to config, "dvitts/manifest.json" to manifest)
         assets.forEach { (name, value) -> files["dvitts/$name"] = value }
         return zipOf(*files.toList().toTypedArray())
