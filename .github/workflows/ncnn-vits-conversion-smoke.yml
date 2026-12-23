@@ -1,0 +1,89 @@
+name: ncnn Synthetic VITS Conversion Smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/ncnn_android/**"
+      - "research/torch_source_build/tests/vits_onnx_export_smoke.py"
+      - "research/vits_alignment/**"
+      - ".github/workflows/ncnn-vits-conversion-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  convert-and-run-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyTorch, ONNX, pnnx and ncnn
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install "numpy>=2,<3" onnx onnxruntime pnnx ncnn typeguard
+          python -m pip check
+          python - <<'PY'
+          import torch, onnx, onnxruntime, pnnx, ncnn
+          print("torch:", torch.__version__)
+          print("onnx:", onnx.__version__)
+          print("onnxruntime:", onnxruntime.__version__)
+          print("pnnx:", getattr(pnnx, "__version__", "version metadata unavailable"))
+          print("ncnn:", getattr(ncnn, "__version__", "version metadata unavailable"))
+          PY
+
+      - name: Check out exact patched ESPnet source
+        uses: actions/checkout@v4
+        with:
+          repository: espnet/espnet
+          ref: 15aec4e0a7f64609f16198e93c31345346e4c06c
+          path: espnet-source
+          fetch-depth: 1
+          submodules: false
+
+      - name: Check out pinned ESPnet-ONNX exporter
+        uses: actions/checkout@v4
+        with:
+          repository: espnet/espnet_onnx
+          ref: 3c2cb0dafd885746073831ef4dd97d13aa8d61e1
+          path: espnet-onnx-source
+          fetch-depth: 1
+          submodules: false
+
+      - name: Patch ESPnet and build alignment extension
+        working-directory: research/vits_alignment
+        run: |
+          python -m pip install -r requirements-build.txt
+          python apply_espnet_narrow_patches.py "$GITHUB_WORKSPACE/espnet-source" --apply
+          python setup.py build_ext --inplace
+          find vits_alignment -maxdepth 1 -type f -name '_maximum_path*.so' -print -quit | grep -q .
+
+      - name: Convert synthetic VITS and compare ncnn CPU outputs
+        env:
+          PYTHONPATH: \${{ github.workspace }}/espnet-source:\${{ github.workspace }}/espnet-onnx-source:\${{ github.workspace }}/research/vits_alignment:\${{ github.workspace }}/research/torch_source_build/tests
+        run: |
+          set -o pipefail
+          python research/ncnn_android/ncnn_vits_smoke.py | tee ncnn-vits-smoke.log
+          grep -q 'PASS: synthetic ESPnet VITS converted through pnnx and ran on ncnn CPU' ncnn-vits-smoke.log
+
+      - name: Upload conversion evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncnn-synthetic-vits-conversion
+          path: |
+            ncnn-vits-smoke.log
+            tiny-vits.onnx
+            tiny-vits.ncnn.param
+            tiny-vits.ncnn.bin
+          if-no-files-found: warn
+          retention-days: 30
