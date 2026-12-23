@@ -100,6 +100,37 @@ def cases():
         [starts, ends, axes, steps],
     ), ["inputshape=[4,4]f32"]
 
+    # LayerNormalization is present 11 times in the VITS graph and was not
+    # included in the first isolated probe batch.
+    scale = numpy_helper.from_array(np.ones((3,), dtype=np.float32), "scale")
+    bias = numpy_helper.from_array(np.zeros((3,), dtype=np.float32), "bias")
+    yield "LayerNormalization", make_model(
+        "layer_norm_probe",
+        [tensor("x", TensorProto.FLOAT, [2, 3])],
+        [tensor("y", TensorProto.FLOAT, [2, 3])],
+        [helper.make_node(
+            "LayerNormalization", ["x", "scale", "bias"], ["y"],
+            axis=-1, epsilon=1e-5
+        )],
+        [scale, bias],
+    ), ["inputshape=[2,3]f32"]
+
+    # Probe symbolic dimensions separately from operator support. PNNX gets
+    # two concrete shapes so it must exercise its multi-shape specialization.
+    yield "DynamicIdentity", make_model(
+        "dynamic_identity_probe",
+        [tensor("x", TensorProto.FLOAT, ["seq", 3])],
+        [tensor("y", TensorProto.FLOAT, ["seq", 3])],
+        [helper.make_node("Identity", ["x"], ["y"])],
+    ), ["inputshape=[2,3]f32", "inputshape2=[6,3]f32"]
+
+    yield "DynamicErf", make_model(
+        "dynamic_erf_probe",
+        [tensor("x", TensorProto.FLOAT, ["seq", 3])],
+        [tensor("y", TensorProto.FLOAT, ["seq", 3])],
+        [helper.make_node("Erf", ["x"], ["y"])],
+    ), ["inputshape=[2,3]f32", "inputshape2=[6,3]f32"]
+
     yield "RandomNormalLike", make_model(
         "random_normal_like_probe",
         [tensor("x", TensorProto.FLOAT, [2, 3])],
