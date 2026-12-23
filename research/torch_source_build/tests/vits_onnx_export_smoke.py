@@ -164,6 +164,39 @@ def build_model():
     )
 
 
+def _generate_path_without_pad(self, dur, mask):
+    """Equivalent VITS monotonic path using cat instead of F.pad."""
+    batch, _, target_frames, text_tokens = mask.shape
+    cumulative = torch.cumsum(dur, -1).reshape(batch * text_tokens)
+    frame_ids = torch.arange(
+        target_frames, dtype=dur.dtype, device=dur.device
+    )
+    path = frame_ids.unsqueeze(0) < cumulative.unsqueeze(1)
+    path = path.reshape(batch, text_tokens, target_frames).to(dtype=mask.dtype)
+    previous = torch.cat(
+        (torch.zeros_like(path[:, :1, :]), path[:, :-1, :]), dim=1
+    )
+    return (path - previous).unsqueeze(1).transpose(2, 3) * mask
+
+
+def verify_generate_path_rewrite(generator) -> None:
+    """Prove the rewrite matches the pinned upstream method before export."""
+    original = generator._generate_path
+    for durations in (
+        torch.tensor([[[1, 1]]], dtype=torch.float32),
+        torch.tensor([[[1, 2, 1, 3, 1, 2]]], dtype=torch.float32),
+        torch.tensor([[[0, 2, 0, 1, 3, 1]]], dtype=torch.float32),
+    ):
+        frames = max(int(durations.sum().item()), 1)
+        mask = torch.ones((1, 1, frames, durations.shape[-1]))
+        expected = original(durations, mask)
+        actual = _generate_path_without_pad(generator, durations, mask)
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    generator._generate_path = types.MethodType(
+        _generate_path_without_pad, generator
+    )
+
+
 def main() -> None:
     torch.set_num_threads(1)
     torch.manual_seed(20261223)
@@ -171,6 +204,10 @@ def main() -> None:
 
     OnnxVITSModel, export_onnx = load_upstream_vits_exporter()
     source_model = build_model().eval()
+    # PNNX currently emits an unimplemented NCNN GatherElements layer for
+    # the upstream F.pad-based monotonic-path shift. Replace only that shift
+    # with an exactly equivalent cat-based expression after eager parity checks.
+    verify_generate_path_rewrite(source_model.generator)
     wrapper = OnnxVITSModel(
         source_model,
         noise_scale=0.0,
