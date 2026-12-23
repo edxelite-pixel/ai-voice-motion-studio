@@ -20,7 +20,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
-      - name: Download exact AAR, checksum and Maven POM
+      - name: Download exact AAR and published checksum
         run: |
           set -euo pipefail
           base="https://ossci-android.s3.amazonaws.com/executorch/release/1.6.0-xnnpack"
@@ -35,7 +35,6 @@ jobs:
         run: |
           python3 research/executorch_android/audit_aar.py \
             --aar executorch-1.6.0-xnnpack.aar \
-            --pom executorch-android-1.6.0.pom \
             --output executorch-android-aar-inventory.md
           mkdir -p native-inspection
           unzip -q executorch-1.6.0-xnnpack.aar -d native-inspection
