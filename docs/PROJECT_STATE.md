@@ -599,3 +599,12 @@ The installed Android TTS provider and its voices are third-party components gov
 - The helper remains isolated and is not connected to production UI or TTS. Production Android app continues to use the installed Android TTS provider.
 - Detailed checkpoint: `docs/SAFE_OFFLINE_MODEL_IMPORTER_AUDIT_2026-12-23.md`.
 - Next bounded step: inspect pinned upstream Android loader/config metadata and obtain the actual phone-only model archive to compare its file list, manifest and config with the importer. Keep the model/voice redistribution and ONNX Runtime native SBOM/licence gates open; do not integrate into production yet.
+
+
+### DviTTS phone-only importer test follow-up (2026-12-23)
+
+- Android build #121 (`51287341117`) passed with the isolated model importer allowing absent manifest entries only when marked `laptop_only: true`; any present optional file is still checksum-verified.
+- The upstream Kotlin frontend requirement for `frontend_numwords.json` is now reflected in the required asset list and synthetic fixture. The fixture now covers 11 manifest-verified assets.
+- Android build #123 (`51291502169`) passed on commit `484c1ab1e08159317b47aa81197c7a00cb11e212`, including lint, debug APK assembly, dependency report capture and artifact upload.
+- This is synthetic-package CI validation only. The real phone-only model ZIP/config/manifest has not yet been fetched and validated. The helper remains disconnected from production UI/TTS; production continues using the installed Android TTS provider.
+- Next: obtain and hash the exact phone-only archive, verify its real manifest/config/file layout, then continue asset redistribution and ONNX Runtime native SBOM/licence review. Do not integrate into production before those gates pass.
