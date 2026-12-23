@@ -84,6 +84,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/espnet-source:${{ github.workspace }}/espnet-onnx-source:${{ github.workspace }}/research/vits_alignment
         run: |
+          set -o pipefail
           python research/executorch_android/executorch_vits_export_smoke.py | tee executorch-vits-export.log
           grep -q 'PASS: synthetic ESPnet VITS exported to ExecuTorch XNNPACK and host runtime parity passed' executorch-vits-export.log
 
