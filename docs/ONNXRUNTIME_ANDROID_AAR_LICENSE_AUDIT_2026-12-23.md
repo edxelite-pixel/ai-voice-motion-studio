@@ -1,0 +1,41 @@
+# ONNX Runtime Android 1.32.0 AAR licence inventory — 2026-12-23
+
+## Decision
+
+**Not approved for production redistribution yet.** The Android physical-device CPU inference smoke test passed, but the published AAR's POM and its embedded Java notice do not establish the licence of every native object linked into the shipped `.so` files. Keep ONNX Runtime in the isolated research test app only.
+
+## Exact artifact inspected
+
+- Maven coordinate: `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`
+- AAR SHA-256: `8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628`
+- POM SHA-256: `929d24f6eb184096113b34dfcc81944492aba3ed4f49df689e49bf22e56bce37`
+- AAR entry count: 42.
+- Native libraries present: `libonnxruntime.so` and `libonnxruntime4j_jni.so` for arm64-v8a, armeabi-v7a, x86 and x86_64.
+- The AAR contains no standalone `LICENSE`, `NOTICE` or `ThirdPartyNotices` file.
+- `classes.jar` contains `META-INF/LICENSE-1DS`, which is Apache-2.0.
+- POM declares MIT. That declaration is useful metadata, but does not supersede the licences of bundled third-party code.
+
+## Upstream source cross-check
+
+Pinned upstream source inspected at ONNX Runtime tag `v1.32.0`:
+- `java/build-android.gradle` builds the Android AAR from native libraries supplied by the build and includes Java source sets. It does not itself enumerate the native libraries' complete third-party licence inventory.
+- `cmake/CMakeLists.txt` and `cmake/external/onnxruntime_external_deps.cmake` show the native build's dependency graph and include Eigen in the ONNX Runtime target dependency set.
+- Upstream `ThirdPartyNotices.txt` lists Eigen under Mozilla Public License 2.0, alongside other components. This is a source-release-wide notice, not proof by itself that every listed component is present in this exact Android AAR.
+
+## Strict-policy impact
+
+The project permits shipped third-party code/assets only under MIT, Apache-2.0 or BSD. MPL-2.0 is outside that allowlist. Because the AAR does not ship a complete per-binary SBOM/notice file and the upstream notice inventory includes at least one non-allowlisted licence, we cannot conservatively clear the native AAR without an Android-ABI-specific build/link manifest or written upstream clarification.
+
+This is **not** a conclusion that the AAR definitely contains MPL-covered Eigen object code; it is a conclusion that the available evidence does not prove the opposite. Do not add this dependency to the production app yet.
+
+## What is proven
+
+- The isolated Android phone smoke test ran ONNX Runtime CPU inference successfully for the synthetic VITS graph.
+- The test does not prove real Hindi/English voice generation, speed, memory suitability, full model compatibility, or licence clearance.
+- No production app dependency or production neural-engine code has been added.
+
+## Next gate
+
+1. Obtain an Android ABI-specific native dependency/SBOM or build/link manifest for the exact 1.32.0 AAR, and map each linked component to its licence.
+2. If any shipped component is outside MIT/Apache-2.0/BSD, reject this AAR for the product and evaluate an allowlist-clean runtime/build instead.
+3. Keep the existing phone PASS as a technical milestone only.
