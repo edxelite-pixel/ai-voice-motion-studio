@@ -230,67 +230,126 @@ class MainActivity : Activity() {
         importButton.isEnabled = false
         loadButton.isEnabled = false
         generateButton.isEnabled = false
-        status.text = "DviTTS real speech generate kar raha hai; pehli baar model memory mein load hoga..."
+        status.text = "Streaming mode: chhote text chunks generate karke ek WAV file ban rahi hai..."
         executor.execute {
             var engine: DviTTS? = null
+            val output = File(filesDir, "dvitts-nano-streaming.wav")
             val outcome = runCatching {
                 val started = SystemClock.elapsedRealtime()
                 engine = DviTTS(modelDirectory, threads = 4, watermark = true, trim = true, memMode = "all")
                 val voice = engine!!.index.entries.firstOrNull { it.value["lang"] == "hi" }?.key
                     ?: engine!!.voices().firstOrNull()
                     ?: error("No preset voice found in the imported model.")
-                val audio = engine!!.say(text, voice)
+                val duration = writeStreamingWav(output, text, voice, engine!!)
+                check(duration > 0.0) { "Streaming output is empty." }
                 val elapsed = SystemClock.elapsedRealtime() - started
-                check(audio.isNotEmpty() && audio.any { it.isFinite() && it != 0f }) {
-                    "Speech output is empty or all-zero."
-                }
-                val output = File(filesDir, "dvitts-nano-probe.wav")
-                writeWav(output, audio, engine!!.sr)
-                playAudio(audio, engine!!.sr)
-                "PASS: real DviTTS speech generated and played on Android CPU.\n\nVoice: $voice\nSample rate: ${engine!!.sr} Hz mono\nAudio duration: %.2f seconds\nGeneration + model load: ${elapsed} ms\nWAV: ${output.absolutePath}".format(audio.size.toDouble() / engine!!.sr)
+                "PASS: chunked speech generated into one WAV file.\n\nVoice: $voice\nSample rate: ${engine!!.sr} Hz mono\nAudio duration: %.2f seconds\nGeneration + model load: ${elapsed} ms\nMode: sequential chunks; one chunk held in memory at a time\nWAV: ${output.absolutePath}".format(duration)
             }
             engine?.close()
             runOnUiThread {
                 importButton.isEnabled = true
                 loadButton.isEnabled = true
                 generateButton.isEnabled = true
-                status.text = outcome.getOrElse { error -> failureText("SPEECH", error) }
+                status.text = outcome.fold(
+                    onSuccess = { message -> playWavFile(output); message + "\n\nPlayback started from the saved WAV file." },
+                    onFailure = { error -> failureText("SPEECH", error) },
+                )
             }
         }
     }
 
-    private fun writeWav(file: File, samples: FloatArray, sampleRate: Int) {
-        val dataBytes = samples.size * 2
-        val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        header.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
-            .put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
-            .putInt(sampleRate).putInt(sampleRate * 2).putShort(2).putShort(16)
-            .put("data".toByteArray()).putInt(dataBytes)
+    /**
+     * Generates sentence/word-bounded requests sequentially and appends each result directly
+     * to one PCM WAV. It deliberately never concatenates the complete document in a FloatArray.
+     */
+    private fun writeStreamingWav(file: File, text: String, voice: String, engine: DviTTS): Double {
+        val chunks = splitTextForStreaming(text, maxChars = 180)
+        require(chunks.isNotEmpty()) { "No speakable text was found." }
+        val sampleRate = engine.sr
+        var totalSamples = 0L
         FileOutputStream(file).use { out ->
-            out.write(header.array())
-            val pcm = java.nio.ByteBuffer.allocate(dataBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            for (sample in samples) pcm.putShort((sample.coerceIn(-1f, 1f) * 32767).toInt().toShort())
-            out.write(pcm.array())
+            out.write(ByteArray(44)) // reserve the standard PCM WAV header
+            for ((index, chunk) in chunks.withIndex()) {
+                val audio = engine.say(chunk, voice, seed = index.toLong())
+                check(audio.isNotEmpty() && audio.any { it.isFinite() && it != 0f }) {
+                    "Chunk ${index + 1}/${chunks.size} produced empty or silent audio."
+                }
+                val pcm = java.nio.ByteBuffer.allocate(16 * 1024).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                for (sample in audio) {
+                    if (pcm.remaining() < 2) {
+                        out.write(pcm.array(), 0, pcm.position())
+                        pcm.clear()
+                    }
+                    pcm.putShort((sample.coerceIn(-1f, 1f) * 32767).toInt().toShort())
+                }
+                if (pcm.position() > 0) out.write(pcm.array(), 0, pcm.position())
+                totalSamples += audio.size.toLong()
+                // Keep the same short inter-chunk pause used by the model's built-in splitter.
+                if (index < chunks.lastIndex) {
+                    val silenceSamples = (sampleRate * 0.2).toInt()
+                    val silence = ByteArray(8192)
+                    var remainingBytes = silenceSamples * 2
+                    while (remainingBytes > 0) {
+                        val count = minOf(remainingBytes, silence.size)
+                        out.write(silence, 0, count)
+                        remainingBytes -= count
+                    }
+                    totalSamples += silenceSamples.toLong()
+                }
+                // Drop the completed chunk before the next model call.
+            }
+            val dataBytes = totalSamples * 2L
+            check(dataBytes <= 0xFFFFFFFFL - 36L) { "WAV exceeds the standard 4 GB RIFF limit." }
+            val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            header.put("RIFF".toByteArray()).putInt((36L + dataBytes).toInt()).put("WAVE".toByteArray())
+                .put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+                .putInt(sampleRate).putInt(sampleRate * 2).putShort(2).putShort(16)
+                .put("data".toByteArray()).putInt(dataBytes.toInt())
+            out.flush()
+            java.io.RandomAccessFile(file, "rw").use { raf ->
+                raf.seek(0)
+                raf.write(header.array())
+            }
         }
+        return totalSamples.toDouble() / sampleRate
     }
 
-    private fun playAudio(samples: FloatArray, sampleRate: Int) {
-        val pcm = ShortArray(samples.size) { (samples[it].coerceIn(-1f, 1f) * 32767).toInt().toShort() }
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(pcm.size * 2, 4096))
-            .setTransferMode(AudioTrack.MODE_STATIC).build()
+    private fun splitTextForStreaming(text: String, maxChars: Int): List<String> {
+        val sentences = text.trim().split(Regex("(?<=[।!?。])\\s+|(?<=[.!?])\\s+"))
+            .filter { it.isNotBlank() }
+        val result = ArrayList<String>()
+        var current = StringBuilder()
+        fun flush() {
+            if (current.isNotEmpty()) {
+                result.add(current.toString().trim())
+                current = StringBuilder()
+            }
+        }
+        for (sentence in sentences) {
+            val words = sentence.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+            for (word in words) {
+                val extra = if (current.isEmpty()) word.length else word.length + 1
+                if (current.isNotEmpty() && current.length + extra > maxChars) flush()
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(word)
+            }
+            flush()
+        }
+        flush()
+        return result
+    }
+
+    private fun playWavFile(file: File) {
+        val player = android.media.MediaPlayer()
         try {
-            check(track.write(pcm, 0, pcm.size) >= 0) { "Android AudioTrack could not accept generated PCM." }
-            track.play()
-            Thread.sleep((pcm.size * 1000L / sampleRate).coerceAtLeast(1L) + 150L)
-            check(track.playbackHeadPosition > 0) { "AudioTrack did not start playback." }
-        } finally {
-            try { track.stop() } catch (_: IllegalStateException) {}
-            track.release()
+            player.setDataSource(file.absolutePath)
+            player.setOnCompletionListener { it.release() }
+            player.setOnErrorListener { mp, _, _ -> mp.release(); true }
+            player.prepare()
+            player.start()
+        } catch (error: Throwable) {
+            player.release()
+            status.text = status.text.toString() + "\nPlayback error: ${error.message}"
         }
     }
 
